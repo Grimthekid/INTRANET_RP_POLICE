@@ -1,0 +1,28 @@
+{
+  "firebase": {
+    "apiKey": "REMPLACER",
+    "authDomain": "REMPLACER.firebaseapp.com",
+    "projectId": "REMPLACER",
+    "storageBucket": "REMPLACER.firebasestorage.app",
+    "messagingSenderId": "REMPLACER",
+    "appId": "REMPLACER"
+  },
+  "ownerUid": "REMPLACER",
+  "emailDomain": "intranet.local",
+  "siteUrl": "https://TON-PSEUDO.github.io/NOM-DU-DEPOT/",
+  "site": {
+    "titre": "Centre de commandement",
+    "academie": "Académie de police",
+    "corps1": {
+      "court": "Police",
+      "nom": "Département de Police",
+      "logo": "assets/img/logo.png"
+    },
+    "corps2": {
+      "court": "Shérif",
+      "nom": "Bureau du Shérif",
+      "logo": "assets/img/logo2.svg",
+      "couleur": "#2b3524"
+    }
+  }
+}

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+/* Version d'affichage choisie sur la page de connexion (gardée sur cet appareil) :
+   « mobile » sur un ordinateur -> la page mobile.html affiche le site dans un cadre de téléphone ;
+   « pc » sur un téléphone -> le site s'affiche comme sur un ordinateur (on zoome avec les doigts). */
+(function(){try{
+  var framed=new URLSearchParams(location.search).get("frame")==="1"||window.self!==window.top;
+  var pref=localStorage.getItem("app-layout")||"auto";
+  if(framed){document.documentElement.className+=" in-frame";return}
+  if(pref==="mobile"&&window.innerWidth>760){location.replace("mobile.html"+location.hash);return}
+  if(pref==="pc"&&Math.min(screen.width||9999,window.innerWidth)<=760){var m=document.querySelector('meta[name=viewport]');if(m){var sc=Math.max(.2,Math.min(1,(screen.width||window.innerWidth)/1280));m.setAttribute("content","width=1280,initial-scale="+sc.toFixed(3)+",minimum-scale="+sc.toFixed(3))}}
+}catch(e){}})();
+</script>
+<title>Centre de commandement</title>
+<link rel="icon" type="image/png" href="assets/img/logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Intranet">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="theme-color" content="#0f1d3b">
+<!-- Sécurité : le navigateur n'accepte que les sources utiles au site (scripts Firebase, polices Google) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/site.css?v=20261220a">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <img class="badge" src="assets/img/logo.png" alt="">
+    <div class="hero-txt">
+      <h1>Centre de commandement</h1>
+      <p>Registre, examens et administration</p>
+    </div>
+    <a class="defcon-chip" id="defcon-chip" href="#defcon" hidden></a>
+    <div class="who" id="who" hidden>
+      <div class="notif-wrap">
+        <button type="button" id="notif-btn" class="notif-btn" aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
+          <span class="notif-count" id="notif-count" hidden>0</span>
+        </button>
+        <div class="notif-panel" id="notif-panel" hidden>
+          <div class="notif-head"><b>Notifications</b><span class="notif-actions"><button type="button" class="x" id="notif-test" title="Envoyer une notification de test sur cet appareil">🔔 Tester</button><button type="button" class="x" id="notif-readall" title="Tout marquer comme lu">Tout lu</button><button type="button" class="x" id="notif-clear">Tout effacer</button></span></div>
+          <div id="notif-list"></div>
+          <div class="notif-foot" id="notif-foot"></div>
+        </div>
+      </div>
+      <a href="#profil" class="who-me" id="who-me" title="Mon profil"><b id="who-name"></b><span id="who-id"></span></a>
+      <button type="button" id="corps-btn" class="corps-btn" hidden>Autre site</button>
+      <button type="button" id="logout">Déconnexion</button>
+    </div>
+  </div>
+</header>
+
+<!-- Connexion -->
+<main id="v-login" class="wrap login">
+  <form class="login-card" id="login-form" autocomplete="on">
+    <div>
+      <p class="eyebrow">Accès réservé</p>
+      <h2>Connexion</h2>
+    </div>
+    <div class="corps-pick" role="group" aria-label="Choisir le site">
+      <button type="button" class="corps-opt" data-c="lspd" aria-pressed="true"><img src="assets/img/logo.png" alt=""><span><b>Corps 1</b><small></small></span></button>
+      <button type="button" class="corps-opt" data-c="bcso" aria-pressed="false"><img src="assets/img/logo2.svg" alt=""><span><b>Corps 2</b><small id="corps-bcso-st"></small></span></button>
+    </div>
+    <p>Entre l'identifiant et le mot de passe fournis par un administrateur.</p>
+    <div class="field"><label for="l-id">Identifiant</label><input id="l-id" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="l-pw">Mot de passe</label><input id="l-pw" type="password" autocomplete="current-password" required maxlength="64"></div>
+    <button class="primary" type="submit" id="l-btn" disabled>Chargement…</button>
+    <p class="form-err" id="l-err" role="alert"></p>
+    <button type="button" class="install-cta" id="install-cta" hidden>📲 Installer l'application sur ce téléphone</button>
+    <div class="layout-pick">
+      <span class="lbl">Affichage</span>
+      <div class="layout-opts" role="group" aria-label="Version d'affichage">
+        <button type="button" class="chip" data-layout="mobile" aria-pressed="false">📱 Version téléphone</button>
+        <button type="button" class="chip" data-layout="pc" aria-pressed="false">💻 Version ordinateur</button>
+        <button type="button" class="chip" data-layout="auto" aria-pressed="false">Automatique</button>
+      </div>
+    </div>
+    <p style="border-top:1px dashed var(--line);padding-top:12px;font-size:.85rem"><b style="color:var(--fg)">Propriétaire :</b> entre l'identifiant de ton compte créé dans Firebase (la partie avant le @ de son adresse e-mail) ou son adresse e-mail complète, avec son mot de passe.</p>
+  </form>
+</main>
+
+<main id="force-pw" class="wrap login" hidden>
+  <form class="login-card force-card" id="fpw-form" autocomplete="off">
+    <div><p class="eyebrow">Sécurité du compte</p><h2>Choisis ton mot de passe</h2></div>
+    <p>C'est ta première connexion : remplace le mot de passe provisoire par un mot de passe personnel. Tu ne peux pas accéder au site avant.</p>
+    <div class="field"><label for="fpw-new">Nouveau mot de passe</label><input id="fpw-new" type="password" autocomplete="new-password" required maxlength="64"></div>
+    <div class="field"><label for="fpw-new2">Confirmer</label><input id="fpw-new2" type="password" autocomplete="new-password" required maxlength="64"></div>
+    <ul class="pw-rules" id="fpw-rules" aria-live="polite"></ul>
+    <div class="field" id="fpw-old-wrap" hidden><label for="fpw-old">Mot de passe provisoire (par sécurité, Firebase le redemande)</label><input id="fpw-old" type="password" autocomplete="current-password" maxlength="64"></div>
+    <button class="primary" type="submit" id="fpw-btn" disabled>Enregistrer mon mot de passe</button>
+    <p class="form-err" id="fpw-err" role="alert"></p>
+    <button type="button" class="btn-ghost" id="fpw-out">Se déconnecter</button>
+  </form>
+</main>
+<div id="app" hidden>
+  <nav class="tabs" aria-label="Sections"><div class="wrap" id="tabs"></div></nav>
+
+  <!-- Ma fiche -->
+  <main id="v-accueil" class="view wrap" hidden></main>
+  <main id="v-fiche" class="view wrap" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">Mon dossier</p><h2>Ma fiche personnelle</h2><p class="lede" id="fiche-lede"></p></div>
+      <span class="ro" id="fiche-ro">Lecture seule</span>
+    </div>
+    <div id="pw-notice" class="notice" hidden>Ton mot de passe est provisoire. <a href="#profil">Choisis-en un nouveau dans Mon profil</a>.</div>
+    <div class="fiche-layout">
+      <div id="fiche-box"></div>
+      <aside class="side" id="fiche-side"></aside>
+    </div>
+  </main>
+
+  <!-- Mon profil (on y arrive en cliquant sur son nom en haut à droite) -->
+  <main id="v-profil" class="view wrap" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">Mon compte</p><h2>Mon profil</h2><p class="lede">Ton identité sur le site, ton mot de passe et tes accès.</p></div>
+    </div>
+    <div class="profil-layout">
+        <section class="panel prof-card" id="prof-card"></section>
+        <section class="panel" id="pw-panel">
+          <h3>Mon compte</h3>
+          <form id="pw-form">
+            <div class="field"><label for="pw-old">Mot de passe actuel</label><input id="pw-old" type="password" autocomplete="current-password" required></div>
+            <div class="field"><label for="pw-new">Nouveau mot de passe</label><input id="pw-new" type="password" autocomplete="new-password" required minlength="6"></div>
+            <div class="field"><label for="pw-new2">Confirmer</label><input id="pw-new2" type="password" autocomplete="new-password" required minlength="6"></div>
+            <ul class="pw-rules" id="pw-rules"></ul>
+            <button class="primary" type="submit">Changer le mot de passe</button>
+            <p class="form-err" id="pw-err" role="alert"></p>
+          </form>
+        </section>
+        <section class="panel">
+          <h3>Mes accès</h3>
+          <div class="perm-list" id="my-perms"></div>
+        </section>
+    </div>
+  </main>
+
+  <!-- Registre -->
+  <main id="v-registre" class="view wrap" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">Suivi des agents</p><h2>Registre par grade</h2><p class="lede">Aperçu des agents par grade. Clique sur une fiche pour voir le détail : remarques, formations, blâmes et montée en grade.</p></div>
+      <div class="stats">
+        <div class="stat"><b id="s-agents">–</b><span>Agents</span></div>
+        <div class="stat"><b id="s-rem">–</b><span>Remarques</span></div>
+        <div class="stat bad"><b id="s-blame">–</b><span>Blâmes</span></div>
+        <div class="stat warn"><b id="s-wait">–</b><span>En attente</span></div>
+      </div>
+    </div>
+    <div id="reg-ro" class="notice" hidden>Tu peux consulter le registre, mais pas le modifier.</div>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Rechercher un agent ou un matricule…" aria-label="Rechercher un agent ou un matricule">
+    </div>
+    <div id="board"></div>
+    <form class="panel newagent" id="newagent" hidden>
+      <h3>Ajouter un agent</h3>
+      <input id="na-name" placeholder="Prénom Nom" aria-label="Nom de l'agent" required maxlength="60">
+      <input id="na-mat" placeholder="Matricule (optionnel)" aria-label="Matricule" maxlength="20" style="max-width:190px;flex:0 1 190px;font-family:var(--f-mono)">
+      <select id="na-grade" aria-label="Grade"></select>
+      <label class="na-date">Entrée au corps <input type="date" id="na-join" aria-label="Date d'entrée"></label>
+      <button class="primary" type="submit">Ajouter</button>
+    </form>
+  </main>
+
+  <!-- Formations -->
+  <main id="v-organigramme" class="view wrap" hidden></main>
+  <main id="v-formations" class="view wrap" hidden></main>
+
+  <!-- Examens -->
+  <main id="v-ppa" class="view wrap" hidden></main>
+  <main id="v-ppal" class="view wrap" hidden></main>
+  <main id="v-rookie" class="view wrap" hidden></main>
+  <main id="v-civils" class="view wrap" hidden></main>
+  <main id="v-defcon" class="view wrap" hidden></main>
+  <main id="v-equipement" class="view wrap" hidden></main>
+  <main id="v-contact" class="view wrap" hidden></main>
+  <main id="v-suggestions" class="view wrap" hidden></main>
+  <main id="v-etatmajor" class="view wrap" hidden></main>
+  <main id="v-contrats" class="view wrap" hidden></main>
+  <main id="v-dispatch" class="view wrap" hidden></main>
+  <main id="v-blocnotes" class="view wrap" hidden></main>
+  <main id="v-blocprive" class="view wrap" hidden></main>
+
+  <!-- Administration -->
+  <main id="v-admin" class="view wrap" hidden>
+    <div class="view-head">
+      <div><p class="eyebrow">Accès restreint</p><h2>Panel administration</h2><p class="lede">Crée les identifiants, relie chaque compte à sa fiche agent et choisis ce que chacun peut faire.</p></div>
+    </div>
+    <div class="filters adm-tabs" id="adm-tabs" role="group" aria-label="Partie de l'administration">
+      <button class="chip" type="button" data-t="comptes" aria-pressed="true">Comptes et accès</button>
+      <button class="chip" type="button" data-t="contenu" aria-pressed="false">Questions et formations</button>
+      <button class="chip" type="button" data-t="save" aria-pressed="false">Sauvegarde</button>
+      <button class="chip" type="button" data-t="outils" aria-pressed="false">Outils et contrôles</button>
+      <button class="chip" type="button" data-t="maj" aria-pressed="false">Mises à jour</button>
+    </div>
+    <div id="adm-save" hidden>
+      <section class="panel save-box">
+        <h3>Télécharger une sauvegarde</h3>
+        <p class="bulk-txt">Un fichier avec tout le contenu du site à l'instant présent : agents, grades, matricules, superviseurs, remarques, blâmes, formations, critères, PPA, civils et armes, questions ajoutées, DEFCON et la liste des comptes avec leurs accès. Les mots de passe n'y sont jamais. Pour le propriétaire, le journal de sécurité est inclus.</p>
+        <p class="bulk-txt">Garde ce fichier en lieu sûr (il contient des informations internes). Pense à en télécharger un régulièrement, par exemple chaque semaine.</p>
+        <div class="acc-row"><button type="button" class="primary" id="save-btn">Télécharger la sauvegarde</button><span class="sup-line" id="save-info"></span></div>
+      </section>
+      <section class="panel save-box" id="imp-box">
+        <h3>Importer une sauvegarde</h3>
+        <p class="bulk-txt">Remet le site dans l'état d'une sauvegarde téléchargée plus tôt. Le fichier est vérifié avant tout : rien n'est modifié tant que tu n'as pas confirmé. Les comptes et les mots de passe ne sont jamais touchés.</p>
+        <div id="imp-ro" class="notice" hidden>Seuls le propriétaire et les copropriétaires peuvent importer une sauvegarde.</div>
+        <div class="acc-row" id="imp-pick"><input type="file" id="imp-file" accept=".json,application/json" hidden><button type="button" id="imp-btn">Choisir un fichier de sauvegarde…</button><span class="sup-line" id="imp-fname"></span></div>
+        <div id="imp-check"></div>
+      </section>
+    </div>
+    <div id="adm-outils" class="tools" hidden></div>
+    <div id="adm-maj" hidden></div>
+    <div id="adm-contenu" hidden>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">Formations</span>Formations et modules</h2><div id="f-admin"></div></section>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">Test PPA</span>Questions du Test PPA</h2><div id="ppa-qadmin"></div></section>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">DEFCON</span>Textes des niveaux DEFCON</h2><div id="def-admin" class="defcon-edits"></div></section>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">Entretien Rookie</span>Questions de l'entretien Rookie</h2><div id="rookie-qadmin"></div></section>
+    </div>
+    <div id="adm-comptes">
+    <section class="panel bulk" id="bulk-box" hidden>
+      <h3>Comptes des agents déjà enregistrés</h3>
+      <p class="bulk-txt" id="bulk-txt"></p>
+      <div class="acc-row"><button type="button" class="primary" id="bulk-btn">Créer les comptes</button><span class="sup-line" id="bulk-prog"></span></div>
+      <div id="bulk-out" hidden>
+        <p class="bulk-txt">Comptes créés. Transmets à chacun son identifiant et son mot de passe provisoire : il devra le changer à sa première connexion. Les mots de passe restent aussi visibles sur chaque carte ci-dessous.</p>
+        <table class="bulk-table"><thead><tr><th>Agent</th><th>Identifiant</th><th>Mot de passe</th></tr></thead><tbody id="bulk-rows"></tbody></table>
+        <div class="acc-row" style="margin-top:10px"><button type="button" id="bulk-copy">Copier la liste</button></div>
+      </div>
+    </section>
+    <details class="panel audit-box" id="audit-box" hidden>
+      <summary><b>Journal de sécurité</b><span class="sup-line" id="audit-count"></span></summary>
+      <p class="bulk-txt">Les actions sensibles sont enregistrées ici : connexions, comptes créés ou supprimés, permissions modifiées, mots de passe réinitialisés, blâmes, suppressions. Personne ne peut modifier ni effacer ces lignes, sauf le propriétaire principal. Seuls le propriétaire et les copropriétaires voient ce journal.</p>
+      <div class="toolbar" style="margin-bottom:10px"><input type="search" id="audit-q" placeholder="Rechercher une personne ou une action…" aria-label="Rechercher dans le journal"></div>
+      <div id="audit-list"></div>
+    </details>
+    <div class="notice" id="import-box" hidden>
+      Le registre est vide. Tu peux importer les agents et les critères de l'ancienne version du site.
+      <button type="button" id="import-btn" style="margin-left:8px">Importer l'ancien registre</button>
+    </div>
+    <div class="admin-layout">
+      <form class="panel" id="new-acc">
+        <h3>Nouveau compte</h3>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="field"><label for="na-id">Identifiant</label><input id="na-id" required maxlength="32" autocapitalize="none" spellcheck="false" placeholder="ex. j.scott"></div>
+          <div class="field"><label for="na-dn">Nom affiché</label><input id="na-dn" required maxlength="60" placeholder="ex. Jean Martin"></div>
+          <div class="field"><label for="na-pw">Mot de passe provisoire</label><input id="na-pw" required minlength="6" maxlength="64" autocomplete="new-password"></div>
+          <div class="field"><label for="na-agent">Fiche agent</label><select id="na-agent"></select></div>
+          <div class="field"><label for="na-grade2">Grade</label><select id="na-grade2"></select></div>
+          <div class="field"><span class="lbl">Permissions</span><div class="perm-list" id="na-perms"></div></div>
+          <button class="primary" type="submit" id="na-btn">Créer le compte</button>
+          <p class="form-err" id="na-err" role="alert"></p>
+        </div>
+      </form>
+      <section>
+        <div class="toolbar" style="margin-bottom:12px">
+          <input type="search" id="acc-q" placeholder="Rechercher un compte…" aria-label="Rechercher un compte">
+        </div>
+        <div class="accs" id="acc-list"></div>
+        <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Si quelqu'un a oublié son mot de passe, utilise « Réinitialiser le mot de passe » sur sa carte : il reçoit un nouveau mot de passe provisoire et devra le changer à sa prochaine connexion. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
+      </section>
+    </div>
+    </div>
+  </main>
+</div>
+<div class="modal" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dt-name">
+  <div class="modal-card agent big">
+    <div class="modal-bar"><span class="eyebrow" style="margin:0">Fiche agent</span><button type="button" class="x" id="dt-close">Fermer ✕</button></div>
+    <div id="detail-body"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div id="scroll-prog" aria-hidden="true"></div>
+
+<script>
+/* Sécurité : le site refuse d'être affiché à l'intérieur d'un autre site (piège à clics) */
+// anti-clickjacking : seul notre propre cadre « version téléphone » (mobile.html, même site) peut afficher le site
+const okFrame=(()=>{try{return window.parent===window.top&&window.top.location.origin===location.origin&&/\/mobile\.html$/.test(window.top.location.pathname)}catch(e){return false}})();
+if(window.top!==window.self&&!okFrame){document.documentElement.style.display="none";try{window.top.location=window.self.location.href}catch(e){}}
+/* Filet de sécurité : si le script principal ne démarre pas, on affiche pourquoi au lieu de rester sur « Chargement… » */
+(function(){
+  var shown=false;
+  function show(msg){
+    if(shown)return;shown=true;
+    var e=document.getElementById("l-err"),b=document.getElementById("l-btn");
+    if(b){b.textContent="Erreur de démarrage";b.disabled=true}
+    if(e)e.textContent=msg;
+  }
+  window.addEventListener("error",function(ev){
+    if(window.__appStarted)return;
+    var m=(ev&&ev.message)||"";
+    if(/SyntaxError|Unexpected|already been declared|Invalid or unexpected/i.test(m))
+      show("Le site ne démarre pas : il y a une faute de frappe dans js/app.js ou config.json (souvent une virgule, un guillemet ou une accolade en trop). Détail : "+m);
+    else show("Le site ne démarre pas. Détail : "+m);
+  });
+  setTimeout(function(){
+    if(!window.__appStarted)show("Le site ne démarre pas. Vérifie config.json (virgules, guillemets), et que la page est ouverte depuis l'adresse GitHub Pages (pas en double-cliquant sur le fichier). Si ça continue, appuie sur F12, onglet Console, et envoie le message en rouge.");
+  },8000);
+})();
+</script>
+
+<script type="module" src="js/app.js?v=20261220a"></script>
+</body>
+</html>

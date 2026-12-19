@@ -1,0 +1,145 @@
+// Rejoue dans l'émulateur Firestore (jamais en production) les écritures d'un formateur sur les fiches Rookie,
+// avec les vraies règles du dépôt et une copie des documents utiles. La base réelle est seulement lue.
+import fs from "node:fs";
+import admin from "firebase-admin";
+import cfg from "../config.mjs";
+import { initializeTestEnvironment, assertSucceeds } from "@firebase/rules-unit-testing";
+const login = process.env.LOGIN || "exemple";
+const FILE = "/tmp/rules-data.json";
+if (process.argv[2] === "export") {
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+  const prod = admin.firestore();
+  const acc = (await prod.doc("accounts/" + login).get()).data();
+  if (!acc) { console.log("Compte introuvable"); process.exit(0); }
+  const userDoc = (await prod.doc("users/" + acc.uid).get()).data();
+  const agents = (await prod.collection("agents").get()).docs.map(d => ({ id: d.id, data: d.data() }));
+  const formations = ((await prod.doc("config/formations").get()).data() || {}).items || [];
+  const allAcc = (await prod.collection("accounts").get()).docs.map(d => ({ id: d.id, data: d.data() }));
+  const allUsers = (await prod.collection("users").get()).docs.map(d => ({ id: d.id, data: d.data() }));
+  fs.writeFileSync(FILE, JSON.stringify({ acc, userDoc, agents, formations, allAcc, allUsers }));
+  // règles actuellement publiées (lecture seule) : on les compare avec celles du dépôt
+  try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
+    fs.writeFileSync("/tmp/deployed.rules", txt);
+    { const A = txt.split("\n"), B = fs.readFileSync("firebase/firestore.rules", "utf8").split("\n"); let n = 0;
+      for (let i = 0; i < Math.max(A.length, B.length) && n < 12; i++) if ((A[i] || "").trim() !== (B[i] || "").trim()) { n++; console.log("ÉCART ligne " + (i + 1) + " | publié : " + (A[i] || "").trim().slice(0, 150) + " | dépôt : " + (B[i] || "").trim().slice(0, 150)); }
+      console.log("Lignes publiées " + A.length + " · dépôt " + B.length); }
+    console.log("Règles publiées : " + (txt === fs.readFileSync("firebase/firestore.rules", "utf8") ? "identiques au dépôt" : "DIFFÉRENTES du dépôt") + " · agentUpdate " + (txt.includes("agentUpdate") ? "présent" : "absent") + " · publiées le " + rs.createTime);
+  } catch (e) { console.log("Règles publiées illisibles : " + (e.code || e.message)); }
+  console.log("Copie prête : " + agents.length + " fiches");
+  process.exit(0);
+}
+const { acc, userDoc, agents, formations, allAcc = [], allUsers = [] } = JSON.parse(fs.readFileSync(FILE, "utf8"));
+const env = await initializeTestEnvironment({ projectId: "demo-intranet", firestore: { rules: fs.readFileSync("firebase/firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
+await env.withSecurityRulesDisabled(async ctx => {
+  const db = ctx.firestore();
+  await db.doc("accounts/" + login).set(acc);
+  await db.doc("users/" + acc.uid).set(userDoc || {});
+  for (const a of agents) await db.doc("agents/" + a.id).set(a.data);
+});
+const db = env.authenticatedContext(acc.uid).firestore();
+const ids = ["marie", "henri", "bravo", ...formations.map(f => f.id)];
+const rookies = agents.filter(a => a.data.grade === "rookie");
+console.log("Compte " + login + " · " + rookies.length + " rookies testés · formations : " + ids.join(", "));
+const tryW = async (label, fn) => { try { await fn(); return "OK"; } catch (e) { return "REFUSÉ (" + (e.code || e.message).toString().slice(0, 80) + ")"; } };
+// variantes de la règle de mise à jour des fiches, chargées dans l'émulateur une par une
+const base = fs.readFileSync("firebase/firestore.rules", "utf8");
+const START = "      allow update: if (!changed().hasAny(['name'])", END = "      allow delete: if can('edit');\n    }";
+const i0 = base.indexOf(START), i1 = base.indexOf(END, i0);
+const myA = agents.find(a => a.id === acc.agentId);
+console.log("Grade du compte testé : " + (myA ? myA.data.grade : "pas de fiche"));
+const P = v => "      allow update: if " + v + ";\n";
+const variants = [];
+const r0 = rookies[0], ref0 = db.doc("agents/" + r0.id);
+for (const [label, rule] of variants) {
+  const txt = rule == null ? base : base.slice(0, i0) + rule + base.slice(i1);
+  const put = await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-intranet:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firebase/firestore.rules", content: txt }] } }) });
+  if (!put.ok) { console.log("Variante " + label + " : chargement refusé " + put.status + " " + (await put.text()).slice(0, 200)); continue; }
+  console.log("Variante « " + label + " » : discord " + await tryW("d", () => ref0.set({ discord: "t" + Date.now() }, { merge: true })) + " · promotion " + await tryW("p", () => ref0.set({ grade: "officier1", status: "x", lastPromotion: "2026-12-09" }, { merge: true })));
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("agents/" + r0.id).set(r0.data); });
+}
+await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-intranet:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firebase/firestore.rules", content: base }] } }) });
+console.log("État-major (création) : " + await tryW("e", () => db.collection("emreq").add({ kind: "demande", subject: "Test", text: "Test", about: null, by: login, byName: "Test", agentId: acc.agentId || null, createdAt: Date.now(), updatedAt: Date.now(), status: "open", replies: [] })));
+console.log("Corps 2 depuis un compte corps 1 (doit être refusé) : " + await tryW("b", () => db.collection("bcso_agents").add({ name: "x" })));
+await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+  await d.doc("accounts/bcsotest").set({ name: "Corps 2 test", uid: "uid-bcso-test", corps: "bcso", perms: {} });
+  await d.doc("users/uid-bcso-test").set({ login: "bcsotest" }); await d.doc("config/bcso").set({ on: true }); });
+const bdb = env.authenticatedContext("uid-bcso-test").firestore();
+console.log("Compte BCSO : message BCSO " + await tryW("b1", () => bdb.collection("bcso_messages").add({ text: "x" })) +
+  " · fiche BCSO sans droit (doit être refusé) " + await tryW("b2", () => bdb.collection("bcso_agents").add({ name: "x" })) +
+  " · lecture des fiches du corps 1 (doit être refusé) " + await tryW("b3", () => bdb.doc("agents/" + rookies[0].id).get()));
+{ const mine = await tryW("n1", async () => { const r = await db.collection("pnotes").add({ title: "Ma note", body: "x", by: login, byName: "x", createdAt: Date.now() }); globalThis.__pn = r.id; });
+  const other = await tryW("n2", () => db.collection("pnotes").add({ title: "x", by: "quelquun", byName: "x", createdAt: Date.now() }));
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("pnotes/autre").set({ title: "x", by: "quelquun", createdAt: 1 }); });
+  console.log("Notes privées : créer la sienne " + mine + " · au nom d'un autre (refusé attendu) " + other +
+    " · lire la sienne " + await tryW("n3", () => db.doc("pnotes/" + globalThis.__pn).get()) + " · lire celle d'un autre sans admin (refusé attendu) " + await tryW("n4", () => db.doc("pnotes/autre").get())); }
+console.log("Cours (compte testé) : " + await tryW("fc", () => db.doc("fcours/ppa").set({ text: "", hidden: true, updatedAt: Date.now(), updatedBy: "Test" })));
+console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
+// agents supervisés (jusqu'à 3 niveaux) par le compte testé
+const byId = Object.fromEntries(agents.map(a => [a.id, a.data]));
+const chainHas = id => { let s = (byId[id] || {}).supervisor; for (let i = 0; i < 3 && s; i++) { if (s === acc.agentId) return true; s = (byId[s] || {}).supervisor; } return false; };
+const supd = agents.filter(a => a.id !== acc.agentId && chainHas(a.id));
+console.log("Agents supervisés : " + supd.map(a => a.data.name + " (" + a.data.grade + ")").join(", "));
+for (const r of supd) {
+  const ref = db.doc("agents/" + r.id);
+  console.log(" > " + r.data.name + " · critère de grade : " + await tryW("c", () => ref.set({ acquired: { test: true } }, { merge: true })) +
+    " · statut : " + await tryW("s", () => ref.set({ status: "valide" }, { merge: true })) + " · matricule : " + await tryW("m", () => ref.set({ matricule: r.data.matricule || "123" }, { merge: true })));
+}
+for (const r of rookies) {
+  const ref = db.doc("agents/" + r.id);
+  const res = [];
+  const f0 = Object.keys(r.data.formations || {})[0] || "marie";
+  res.push("module " + f0 + " : " + await tryW("m", () => ref.set({ formations: { [f0]: { acquired: { test: true } } } }, { merge: true })));
+  res.push("statut validé " + f0 + " : " + await tryW("s", () => ref.set({ formations: { [f0]: { status: "valide", validatedBy: "x", validatedAt: "2026-12-09" } } }, { merge: true })));
+  res.push("critère de grade : " + await tryW("c", () => ref.set({ acquired: { test: true } }, { merge: true })));
+  res.push("promotion officier1 : " + await tryW("p", () => ref.set({ grade: "officier1", status: "x", lastPromotion: "2026-12-09" }, { merge: true })));
+  console.log(" - " + (r.data.name || r.id) + " : " + res.join(" · "));
+}
+// tous les superviseurs : chacun coche un critère de grade de chaque agent qu'il supervise (jusqu'à 3 niveaux)
+await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+  for (const x of allAcc) await d.doc("accounts/" + x.id).set(x.data);
+  for (const u of allUsers) await d.doc("users/" + u.id).set(u.data);
+  for (const a of agents) await d.doc("agents/" + a.id).set(a.data); });
+let nOk = 0, nKo = 0;
+for (const x of allAcc) {
+  const me = x.data.agentId; if (!me || x.data.disabled || !x.data.uid) continue;
+  const under = agents.filter(a => { if (a.id === me) return false; let s = (byId[a.id] || {}).supervisor; for (let i = 0; i < 3 && s; i++) { if (s === me) return true; s = (byId[s] || {}).supervisor; } return false; });
+  if (!under.length) continue;
+  const sdb = env.authenticatedContext(x.data.uid).firestore();
+  for (const a of under) {
+    const r1 = await tryW("c", () => sdb.doc("agents/" + a.id).set({ acquired: { test: true } }, { merge: true }));
+    const r2 = await tryW("c2", () => sdb.doc("agents/" + a.id).set({ acquired: { test: false } }, { merge: true }));
+    if (r1 === "OK" && r2 === "OK") nOk++; else { nKo++; console.log("SUPERVISION REFUSÉE : " + (byId[me] || {}).name + " -> " + a.data.name + " · " + r1 + " / " + r2); }
+  }
+}
+{ // propriétaire principal : attribuer une fiche et réinitialiser un mot de passe
+  const tgts = allAcc.filter(x => !x.data.owner && !x.data.coowner && !(x.data.perms || {}).admin && x.data.agentId && x.data.uid); let ti = 0;
+  for (const own of [allAcc.find(x => x.data.uid === cfg.ownerUid), ...allAcc.filter(x => x.data.coowner), allAcc.find(x => (x.data.perms || {}).admin && !x.data.coowner && !x.data.owner)]) {
+  const tgt = tgts[ti++];
+  console.log("PROPRIO compte " + (own ? own.id : "introuvable") + " · cible " + (tgt ? tgt.id : "-"));
+  if (own && tgt) {
+    const odb = env.authenticatedContext(own.data.uid).firestore();
+    const other = agents.find(a => a.id !== tgt.data.agentId);
+    console.log("PROPRIO fiche : " + await tryW("o1", () => odb.doc("accounts/" + tgt.id).update({ agentId: other.id })) +
+      " · retour : " + await tryW("o2", () => odb.doc("accounts/" + tgt.id).update({ agentId: tgt.data.agentId })) +
+      " · nouveau mot de passe (uid) : " + await tryW("o3", () => odb.doc("accounts/" + tgt.id).update({ uid: "uid-neuf-" + ti, mustChange: true })) +
+      " · lien users : " + await tryW("o4", () => odb.doc("users/uid-neuf-" + ti).set({ login: tgt.id })) +
+      " · ancien lien supprimé : " + await tryW("o5", () => odb.doc("users/" + tgt.data.uid).delete()) +
+      " · pwview : " + await tryW("o6", () => odb.doc("pwview/" + tgt.id).set({ pw: "x", at: Date.now() })) +
+      " · logins : " + await tryW("o7", () => odb.doc("logins/" + tgt.id).set({ email: tgt.id + "@x.local" })));
+  }
+  }
+}
+{ // rôle « Armes des civils »
+  await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+    await d.doc("accounts/armestest").set({ name: "Armes test", uid: "uid-armes-test", perms: { armes: true } });
+    await d.doc("users/uid-armes-test").set({ login: "armestest" });
+    await d.doc("civils/c-avec-tel").set({ name: "Avec Tel", weapons: [], phone: "555", dna: "X" }); });
+  const adb = env.authenticatedContext("uid-armes-test").firestore();
+  const w = [{ id: "w1", serial: "SN1", model: "Glock 17", date: "2026-12-11", by: "Armes test" }];
+  console.log("ARMES civil nouveau " + await tryW("a1", () => adb.doc("civils/c-test-armes").set({ name: "Test Armes", weapons: w })) +
+    " · civil existant (tél. gardé) " + await tryW("a2", () => adb.doc("civils/c-avec-tel").set({ name: "Avec Tel", weapons: w, phone: "555", dna: "X" })) +
+    " · changer le tél. (refusé attendu) " + await tryW("a3", () => adb.doc("civils/c-avec-tel").set({ name: "Avec Tel", weapons: w, phone: "999", dna: "X" })) +
+    " · fiche d'un agent (refusé attendu) " + await tryW("a4", () => adb.doc("civils/agent-" + agents[0].id).set({ name: "x", weapons: w })));
+}
+console.log("SUPERVISION : " + nOk + " cases autorisées, " + nKo + " refusées");
+await env.cleanup();
