@@ -5755,6 +5755,9 @@ async function ensureOwnerAccount(){
   try{
     await db.doc("accounts/"+login).set({name:"Propriétaire",uid:OWNER_UID,agentId:null,perms,mustChange:false,owner:true,createdAt:Date.now()});
     await db.doc("users/"+OWNER_UID).set({login});
+    // première connexion : les écoutes (agents, config…) ont démarré avant la création de ces deux documents et ont été refusées par les règles.
+    // On recharge une fois pour les relancer ; au rechargement le compte existe, donc pas de boucle.
+    setTimeout(()=>location.reload(),600);
   }catch(e){ownerSetup=false;console.error(e)}
 }
 function startListeners(){

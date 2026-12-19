@@ -8,7 +8,7 @@ service cloud.firestore {
 
     // ---------- identité ----------
     function signedIn() { return request.auth != null; }
-    function isMainOwner() { return signedIn() && request.auth.uid == "REMPLACER_PAR_L_UID_DU_PROPRIETAIRE"; }
+    function isMainOwner() { return signedIn() && request.auth.uid == "Rym3cwd1mzOPmfDgfFRS3RFN9Y93"; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function myLogin() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.login; }
     function myAccountExists() { return exists(/databases/$(database)/documents/accounts/$(myLogin())); }
@@ -512,7 +512,7 @@ service cloud.firestore {
     // ---------- comptes supprimés à retirer de Firebase Authentication (traité par GitHub Actions) ----------
     match /authDeletions/{uid} {
       allow read, update, delete: if false;
-      allow create: if can('admin') && uid != "REMPLACER_PAR_L_UID_DU_PROPRIETAIRE" &&
+      allow create: if can('admin') && uid != "Rym3cwd1mzOPmfDgfFRS3RFN9Y93" &&
         request.resource.data.keys().hasOnly(['uid', 'login', 'reason', 'by', 'at']) &&
         request.resource.data.uid == uid && str(request.resource.data.login, 40) &&
         str(request.resource.data.reason, 60) && str(request.resource.data.by, 60) && request.resource.data.at is number;
