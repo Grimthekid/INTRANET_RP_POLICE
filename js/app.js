@@ -15,7 +15,15 @@ const EMAIL_DOMAIN=String(CFG.emailDomain||"intranet.local");
 const SITE=CFG.site||{},K1=SITE.corps1||{},K2=SITE.corps2||{};
 const T={c1:K1.court||"Corps 1",c1n:K1.nom||"Corps 1",c1logo:K1.logo||"assets/img/logo.png",
   c2:K2.court||"Corps 2",c2n:K2.nom||"Corps 2",c2logo:K2.logo||"assets/img/logo2.svg",c2color:K2.couleur||"#2b3524",
-  acad:SITE.academie||"Académie",titre:SITE.titre||`${T.titre}`};
+  acad:SITE.academie||"Académie",titre:SITE.titre||"Centre de commandement"};
+/* identité du site modifiable depuis l'administration (Firestore config/site) : valeurs de config.json = valeurs d'origine */
+const T0={...T};
+const SITE_MAP={titre:"titre",academie:"acad",c1:"c1",c1n:"c1n",c1logo:"c1logo",c2:"c2",c2n:"c2n",c2logo:"c2logo"};
+const okLogo=s=>typeof s==="string"&&((/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(s)&&s.length<=150000)||/^assets\/[\w\-.\/]+$/.test(s));
+function pickSite(d){const o={};if(d&&typeof d==="object")for(const k of Object.keys(SITE_MAP)){const x=typeof d[k]==="string"?d[k].trim():"";if(x&&(!k.endsWith("logo")||okLogo(x)))o[k]=x}return o}
+function mergeSite(d){Object.assign(T,T0);const o=pickSite(d);for(const[k,v]of Object.entries(SITE_MAP))if(o[k])T[v]=o[k]}
+let siteSeen=null;
+try{siteSeen=localStorage.getItem("app-site");mergeSite(JSON.parse(siteSeen||"null"))}catch(e){}
 /* ===================================================================== */
 
 /* ---------- outils ---------- */
@@ -117,8 +125,8 @@ function mp(p){
   return BCSO_SEP.includes(c)?"bcso_"+p:p;
 }
 function setCorps(c){try{if(c==="bcso")localStorage.setItem("app-corps","bcso");else localStorage.removeItem("app-corps")}catch(e){}location.hash="accueil";location.reload()}
-/* habillage du site (nom, logo, couleurs) : tout vient de config.json */
-{
+/* habillage du site (nom, logo) : valeurs de config.json, surchargées par l'identité enregistrée dans l'administration */
+function applyBrand(){
   const q=s=>document.querySelector(s);
   const k1={court:T.c1,nom:T.c1n,logo:T.c1logo},k2={court:T.c2,nom:T.c2n,logo:T.c2logo};
   const c=BCSO?k2:k1;
@@ -139,6 +147,7 @@ function setCorps(c){try{if(c==="bcso")localStorage.setItem("app-corps","bcso");
     if(i)i.src=k.logo;if(bb)bb.textContent=k.court;if(sm)sm.textContent=k.nom;
   });
 }
+applyBrand();
 // petite couche qui garde la même façon d'écrire que la version précédente
 const db={
   doc:p=>(p=mp(p),{
@@ -2826,7 +2835,7 @@ function renderFlash(){
     flashTimer=setInterval(()=>{left--;if(left>0){foot.textContent="Passer ("+left+")"}else{clearInterval(flashTimer);foot.disabled=false;foot.textContent="Passer";foot.focus()}},1000);
   }
   o=el("div",{class:"flash"+(locked?" locked":""),id:"flash",role:"alertdialog","aria-modal":"true","aria-label":"Message important",tabindex:"-1","data-sig":sig},
-    el("div",{class:"flash-in"},el("img",{src:"assets/img/logo.png",alt:"",class:"flash-logo"}),el("p",{class:"flash-txt"},flash.text),flash.by?el("p",{class:"flash-by"},"— "+flash.by):null,left0),foot);
+    el("div",{class:"flash-in"},el("img",{src:T.c1logo,alt:"",class:"flash-logo"}),el("p",{class:"flash-txt"},flash.text),flash.by?el("p",{class:"flash-by"},"— "+flash.by):null,left0),foot);
   document.body.append(o);setInert(true);o.focus();
   if(locked)setTimeout(()=>$("#flash-code")?.focus(),50);
   if(flash.until)flashTick=setInterval(()=>{const l=flash&&flash.until?flash.until-Date.now():0;const n=$("#flash-left");if(n)n.textContent="Fin dans "+mmss(l);if(l<=0){close();renderShell()}},1000);
@@ -4695,10 +4704,11 @@ function orgPointerDown(ev,a,card,below){
 
 /* ---------- import d'une sauvegarde ---------- */
 let imp=null,impBusy=false,impProg="",impWord="",impReplace=true,impDone=null;
-const BK_SITES=[`${T.c1} — ${T.titre}`,`Intranet ${T.c1}`];
+const BK_SITES0=[`${T.c1} — ${T.titre}`,`Intranet ${T.c1}`]; // noms d'origine (ceux des sauvegardes automatiques envoyées sur Discord)
+const bkSites=()=>[...BK_SITES0,`${T.c1} — ${T.titre}`,`Intranet ${T.c1}`];
 function validateBackup(j){
   if(!j||typeof j!=="object"||Array.isArray(j))return"Ce fichier n'est pas une sauvegarde du site.";
-  if(!BK_SITES.includes(j.site))return`Ce fichier ne vient pas du site ${T.c1} — ${T.titre}.`;
+  if(!bkSites().includes(j.site))return`Ce fichier ne vient pas du site ${T.c1} — ${T.titre}.`;
   if(j.version!==1)return"Version de sauvegarde inconnue ("+String(j.version)+").";
   const okId=x=>x&&typeof x==="object"&&typeof x.id==="string"&&x.id.length>0&&x.id.length<=150&&!x.id.includes("/")&&x.id!=="."&&x.id!=="..";
   const okKey=k=>k.length>0&&k.length<=150&&!k.includes("/")&&k!=="."&&k!=="..";
@@ -5239,6 +5249,7 @@ function agentOptions(sel,current){
   sel.value=current&&agents.some(a=>a.id===current)?current:"";
 }
 let admTab="comptes",admF="marie";
+loadSite();
 $("#save-btn").addEventListener("click",downloadBackup);
 $("#corps-btn").addEventListener("click",()=>setCorps(BCSO?"lspd":"bcso"));
 // page de connexion : choix du site, corps 2 grisé quand il est désactivé
@@ -5292,11 +5303,99 @@ function renderFAdmin(){
     else box.append(el("p",{class:"sup-line"},BASE_FORMATIONS.map(b=>fLabel(b.id)).join(", ")+" sont les formations de base : elles se renomment et leurs modules se modifient, mais elles ne peuvent pas être supprimées."));
   });
 }
+/* ---------- Administration › Identité du site ---------- */
+const siteUI={};
+async function loadSite(){
+  if(!configured)return;
+  try{
+    const d=await getDoc(doc(fs,"config/site"));
+    const o=pickSite(d.exists()?d.data():null),raw=Object.keys(o).length?JSON.stringify(o):"";
+    if(raw===(siteSeen||""))return;
+    try{raw?localStorage.setItem("app-site",raw):localStorage.removeItem("app-site")}catch(e){}
+    // un seul rechargement par session : les textes déjà calculés au démarrage reprennent alors la bonne identité
+    let again=false;try{again=sessionStorage.getItem("app-site-r")==="1";sessionStorage.setItem("app-site-r","1")}catch(e){again=true}
+    if(!again){location.reload();return}
+    mergeSite(raw?JSON.parse(raw):null);applyBrand();
+  }catch(e){console.warn("identité du site : lecture impossible",e)}
+}
+function logoFromFile(file){
+  return new Promise((ok,ko)=>{
+    if(!/^image\//.test(file.type)){ko(new Error("Ce fichier n'est pas une image."));return}
+    const url=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{
+      URL.revokeObjectURL(url);
+      let max=256;const w0=im.naturalWidth||max,h0=im.naturalHeight||max;
+      for(let i=0;i<6;i++){
+        const k=Math.min(1,max/Math.max(w0,h0)),c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(w0*k));c.height=Math.max(1,Math.round(h0*k));
+        c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+        const out=c.toDataURL("image/png");
+        if(out.length<=140000){ok(out);return}
+        max=Math.round(max*.75);
+      }
+      ko(new Error("Image trop lourde : choisis un logo plus simple."));
+    };
+    im.onerror=()=>{URL.revokeObjectURL(url);ko(new Error("Image illisible."))};
+    im.src=url;
+  });
+}
+function renderSiteAdmin(){
+  const box=$("#site-admin");if(!box||box.dataset.sig)return;box.dataset.sig="1";
+  box.replaceChildren();
+  let st={};try{st=JSON.parse(localStorage.getItem("app-site")||"null")||{}}catch(e){}
+  for(const k of Object.keys(SITE_MAP))siteUI[k]=siteUI[k]!==undefined?siteUI[k]:(st[k]||"");
+  const txt=(k,label,ph,max)=>{
+    const i=el("input",{id:"site-"+k,maxlength:String(max),placeholder:ph});i.value=siteUI[k];
+    i.addEventListener("input",()=>{siteUI[k]=i.value});
+    return el("div",{class:"field"},el("label",{for:i.id},label),i);
+  };
+  const logo=(k,def)=>{
+    const img=el("img",{alt:"",class:"site-logo-img"}),show=()=>{img.src=siteUI[k]||def};show();
+    const file=el("input",{type:"file",accept:"image/*",hidden:true});
+    file.addEventListener("change",async()=>{
+      const f=file.files&&file.files[0];file.value="";if(!f)return;
+      try{siteUI[k]=await logoFromFile(f);show()}catch(e){toast(e.message||"Image refusée.")}
+    });
+    return el("div",{class:"field"},el("label",{},"Logo"),el("div",{class:"site-logo"},img,
+      el("button",{type:"button",onclick:()=>file.click()},"Choisir une image…"),
+      el("button",{type:"button",class:"x",onclick:()=>{siteUI[k]="";show()}},"Logo d'origine"),file));
+  };
+  box.append(
+    el("p",{class:"bulk-txt"},"Ces réglages s'appliquent à tout le site : titre, noms et logos. Un champ laissé vide reprend la valeur d'origine. Pour un logo, choisis une image carrée (PNG de préférence) : elle est réduite automatiquement."),
+    el("div",{class:"panel"},el("h3",{},"Général"),
+      txt("titre","Titre du site",T0.titre,80),txt("academie","Nom de l'académie",T0.acad,80)),
+    el("div",{class:"site-grid"},
+      el("div",{class:"panel"},el("h3",{},"Service 1"),txt("c1","Nom court",T0.c1,20),txt("c1n","Nom complet",T0.c1n,80),logo("c1logo",T0.c1logo)),
+      el("div",{class:"panel"},el("h3",{},"Service 2"),txt("c2","Nom court",T0.c2,20),txt("c2n","Nom complet",T0.c2n,80),logo("c2logo",T0.c2logo))),
+    el("div",{class:"acc-row"},
+      el("button",{type:"button",class:"primary",onclick:saveSite},"Enregistrer"),
+      el("button",{type:"button",class:"x",onclick:resetSite},"Tout remettre à l'origine"),
+      el("span",{class:"sup-line"},"La page se recharge après l'enregistrement.")));
+}
+function resetSite(){
+  for(const k of Object.keys(SITE_MAP))siteUI[k]="";
+  const box=$("#site-admin");if(box){box.dataset.sig="";renderSiteAdmin()}
+  toast("Valeurs d'origine remises dans le formulaire : clique sur Enregistrer pour confirmer.");
+}
+async function saveSite(){
+  if(!perm("admin")||!me)return;
+  const g=(k,n)=>String(siteUI[k]||"").trim().slice(0,n),lg=k=>/^data:image\//.test(siteUI[k]||"")&&okLogo(siteUI[k])?siteUI[k]:"";
+  const data={titre:g("titre",80),academie:g("academie",80),c1:g("c1",20),c1n:g("c1n",80),c1logo:lg("c1logo"),
+    c2:g("c2",20),c2n:g("c2n",80),c2logo:lg("c2logo"),at:Date.now(),by:String(me.name||me.id).slice(0,60)};
+  try{
+    await db.doc("config/site").set(data);
+    try{const o=pickSite(data);Object.keys(o).length?localStorage.setItem("app-site",JSON.stringify(o)):localStorage.removeItem("app-site")}catch(e){}
+    audit("Identité du site modifiée",[data.c1,data.c2].filter(Boolean).join(" / ")||"valeurs d'origine");
+    toast("Identité du site enregistrée : la page se recharge…");
+    setTimeout(()=>location.reload(),1200);
+  }catch(e){fail(e)}
+}
 function renderAdmin(){
   if(!perm("admin"))return;
   document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admTab)));
   $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";$("#adm-save").hidden=admTab!=="save";
-  $("#adm-outils").hidden=admTab!=="outils";$("#adm-maj").hidden=admTab!=="maj";
+  $("#adm-outils").hidden=admTab!=="outils";$("#adm-maj").hidden=admTab!=="maj";$("#adm-site").hidden=admTab!=="site";
+  if(admTab==="site"){renderSiteAdmin();return}
   if(admTab==="outils"){renderTools();return}
   if(admTab==="maj"){renderChangelog();return}
   if(admTab==="save"){$("#save-info").textContent=plural(agents.length,"agent")+" · "+plural(entries.length,"remarque")+" · "+plural(ppas.length,"PPA")+" · "+plural(accounts.length,"compte");renderImport();return}
