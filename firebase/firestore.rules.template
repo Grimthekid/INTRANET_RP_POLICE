@@ -31,6 +31,8 @@ service cloud.firestore {
 
     // ---------- outils ----------
     function str(v, max) { return v is string && v.size() <= max; }
+    // logo de l'identité du site : vide (valeur d'origine) ou image encodée en texte, de taille limitée
+    function siteLogo(v) { return v is string && (v == '' || (v.size() <= 150000 && v.matches('data:image/.*'))); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function coRole(d) { return d.get('coowner', false) == true; }
     function ownerDoc(d) { return d.get('owner', false) == true; }
@@ -642,7 +644,7 @@ service cloud.firestore {
     match /config/{id} {
       allow read: if active() || isOwner();
       // l'interrupteur du corps 2 se lit sans être connecté (le choix du site est grisé quand il est désactivé)
-      allow get: if id == 'bcso';
+      allow get: if id in ['bcso', 'site'];
       allow create, update: if can('admin') && (id in ['exam-ppa', 'defcon', 'equipment'] ||
           (lspdSide() && id in ['formations', 'exam-rookie', 'formation-req', 'fchat', 'bulletins', 'fcollab'])) &&
         request.resource.data.keys().hasOnly(['items', 'current', 'until']) &&
@@ -653,6 +655,14 @@ service cloud.firestore {
       allow create, update: if id == 'dispatch' && lspdSide() && can('dispatch') &&
         request.resource.data.keys().hasOnly(['items']) && request.resource.data.items is list &&
         request.resource.data.items.size() <= 4 && request.resource.data.items.hasOnly(['notango', 'noxray']);
+      // identité du site (titre, noms, logos) : lisible sans connexion (page de connexion), modifiable par les administrateurs
+      allow create, update: if id == 'site' && can('admin') &&
+        request.resource.data.keys().hasOnly(['titre', 'academie', 'c1', 'c1n', 'c1logo', 'c2', 'c2n', 'c2logo', 'at', 'by']) &&
+        str(request.resource.data.get('titre', ''), 80) && str(request.resource.data.get('academie', ''), 80) &&
+        str(request.resource.data.get('c1', ''), 20) && str(request.resource.data.get('c1n', ''), 80) &&
+        str(request.resource.data.get('c2', ''), 20) && str(request.resource.data.get('c2n', ''), 80) &&
+        siteLogo(request.resource.data.get('c1logo', '')) && siteLogo(request.resource.data.get('c2logo', '')) &&
+        request.resource.data.at is number && str(request.resource.data.by, 60);
       // corps 2 activé ou non (propriétaires seulement)
       allow create, update: if isOwner() && id == 'bcso' &&
         request.resource.data.keys().hasOnly(['on', 'at', 'by']) && request.resource.data.on is bool &&
