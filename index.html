@@ -30,7 +30,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/site.css?v=20261220b">
+<link rel="stylesheet" href="css/site.css?v=20261221a">
 </head>
 <body>
 
@@ -198,6 +198,7 @@
     <div class="filters adm-tabs" id="adm-tabs" role="group" aria-label="Partie de l'administration">
       <button class="chip" type="button" data-t="comptes" aria-pressed="true">Comptes et accès</button>
       <button class="chip" type="button" data-t="contenu" aria-pressed="false">Questions et formations</button>
+      <button class="chip" type="button" data-t="site" aria-pressed="false">Identité du site</button>
       <button class="chip" type="button" data-t="save" aria-pressed="false">Sauvegarde</button>
       <button class="chip" type="button" data-t="outils" aria-pressed="false">Outils et contrôles</button>
       <button class="chip" type="button" data-t="maj" aria-pressed="false">Mises à jour</button>
@@ -219,6 +220,9 @@
     </div>
     <div id="adm-outils" class="tools" hidden></div>
     <div id="adm-maj" hidden></div>
+    <div id="adm-site" hidden>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">Identité</span>Identité du site</h2><div id="site-admin"></div></section>
+    </div>
     <div id="adm-contenu" hidden>
       <section class="adm-sec"><h2 class="section-title"><span class="stag">Formations</span>Formations et modules</h2><div id="f-admin"></div></section>
       <section class="adm-sec"><h2 class="section-title"><span class="stag">Test PPA</span>Questions du Test PPA</h2><div id="ppa-qadmin"></div></section>
@@ -307,6 +311,6 @@ if(window.top!==window.self&&!okFrame){document.documentElement.style.display="n
 })();
 </script>
 
-<script type="module" src="js/app.js?v=20261220b"></script>
+<script type="module" src="js/app.js?v=20261221a"></script>
 </body>
 </html>
