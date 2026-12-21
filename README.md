@@ -24,6 +24,7 @@ Ouvre `config.json` à la racine du dépôt et remplace chaque `REMPLACER` :
 | `siteUrl` | l'adresse de ton site : `https://TON-PSEUDO.github.io/NOM-DU-DEPOT/` |
 | `site.titre`, `site.academie` | titre du site et nom de l'académie |
 | `site.corps1`, `site.corps2` | nom court, nom complet et logo de chaque service (le second est facultatif : il peut rester inutilisé) |
+| `formationsAuto` | facultatif, `false` par défaut : à `true`, le site recrée tout seul les formations PPA et SWAT (comportement du serveur d'origine) |
 
 Les logos se remplacent en déposant tes images dans `assets/img/` (et les icônes d'application dans `assets/icons/`).
 

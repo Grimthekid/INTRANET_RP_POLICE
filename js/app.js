@@ -1152,6 +1152,7 @@ async function syncPpaFormation(){
   ppas.filter(p=>p.result==="ok").forEach(p=>{const a=ppaAgentOf(p);if(!a)return;const cur=okBy.get(a);if(!cur||(p.createdAt||0)>(cur.createdAt||0))okBy.set(a,p)});
   const todo=agents.filter(a=>{if(!okBy.has(a.id))return false;const fid=ppaFormationId(),st=fid&&(a.formations||{})[fid];return !st||st.status==="encours"});
   if(!todo.length)return;
+  if(!ppaFormationId()&&CFG.formationsAuto!==true)return; // la formation PPA ne se crée plus toute seule (réglage « formationsAuto » dans config.json)
   ppaSyncBusy=true;
   try{
     let fid=ppaFormationId();
@@ -3557,7 +3558,7 @@ async function createSwat(){
 async function gndAutoCollab(){
   if(gndAutoBusy||!canFormation()||!loaded.cfg||Date.now()-gndAutoTry<300000)return;
   // la formation SWAT est créée une seule fois si elle n'existe pas encore
-  const needSwat=!FORMATIONS.some(f=>/\bswat\b/.test(normName(f.label)))&&lsGet("app-swat-made")!=="done";
+  const needSwat=CFG.formationsAuto===true&&!FORMATIONS.some(f=>/\bswat\b/.test(normName(f.label)))&&lsGet("app-swat-made")!=="done"; // création automatique : seulement si « formationsAuto » est à true dans config.json
   const newSwat=needSwat&&cfg.formations.length<30?{id:"x"+Date.now().toString(36),label:"SWAT"}:null;
   const shared=[...FORMATIONS,...(newSwat?[newSwat]:[])].filter(f=>SHARED_RX.test(normName(f.label)));
   const missC=shared.filter(g=>!(cfg.fcollab||[]).includes(g.id)),missB=shared.filter(g=>!(cfg.bulletins||[]).includes(g.id));
@@ -5265,6 +5266,46 @@ $("#corps-btn").addEventListener("click",()=>setCorps(BCSO?"lspd":"bcso"));
 $("#imp-btn").addEventListener("click",()=>{if(isOwner&&!impBusy)$("#imp-file").click()});
 $("#imp-file").addEventListener("change",ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(f)readBackupFile(f)});
 document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.addEventListener("click",()=>{admTab=c.dataset.t;renderAdmin();animateView($("#adm-"+admTab))}));
+/* ---------- Administration › Repartir de zéro : supprimer toutes les formations ---------- */
+let fWipeArmed=false,fWiping=false;
+// lit une fois le contenu d'une collection (on attend la réponse du serveur, pas seulement le cache de l'appareil)
+function readOnce(src){
+  return new Promise((ok,ko)=>{
+    let un=null,done=false;
+    const fin=(v,e)=>{if(done)return;done=true;clearTimeout(tm);setTimeout(()=>{try{un&&un()}catch(x){}},0);e?ko(e):ok(v)};
+    const tm=setTimeout(()=>fin(null,new Error("délai dépassé")),12000);
+    un=src.onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache)return;fin(s.docs)},e=>fin(null,e));
+  });
+}
+async function wipeFormations(){
+  if(!canFormation()||fWiping)return;
+  if(!fWipeArmed){fWipeArmed=true;renderFAdmin();setTimeout(()=>{if(fWipeArmed){fWipeArmed=false;renderFAdmin()}},6000);return}
+  fWipeArmed=false;fWiping=true;renderFAdmin();
+  const names=FORMATIONS.map(f=>f.label).join(", "),ids=[...new Set([...FORMATIONS.map(f=>f.id),...cfg.formations.map(f=>f&&f.id).filter(Boolean)])],bad=[];
+  const go=async(what,fn)=>{try{await fn()}catch(e){bad.push(what);console.error(what,e)}};
+  try{
+    // inscriptions et progression des agents
+    for(const a of agents.filter(x=>x.formations&&Object.keys(x.formations).length))
+      await go("inscriptions de "+(a.name||a.id),()=>db.doc("agents/"+a.id).update({formations:deleteField()}));
+    // modules, cours écrits, salons, bulletins et fiches d'évaluation de chaque formation
+    for(const id of ids){
+      await go("modules",()=>db.doc("criteria/"+fKey(id)).delete());
+      await go("cours",()=>db.doc("fcours/"+id).delete());
+      for(const sub of ["fchat/"+id+"/msgs","bulletins/"+id+"/items"])
+        await go("salons et bulletins",async()=>{for(const d of await readOnce(db.collection(sub)))await db.doc(sub+"/"+d.id).delete()});
+      await go("fiches d'évaluation",async()=>{for(const d of await readOnce(db.where("evals","formation",id)))await db.doc("evals/"+d.id).delete()});
+    }
+    // demandes de formation en attente
+    for(const r of requests.filter(r=>ids.includes(r.formation)))await go("demandes",()=>db.doc("requests/"+r.id).delete());
+    // liste des formations et réglages qui s'y rattachent (les trois formations de base reprennent leur nom d'origine)
+    for(const k of ["formations","formation-req","fchat","bulletins","fcollab"])await go("réglages",()=>db.doc("config/"+k).set({items:[]}));
+    fView=BASE_FORMATIONS[0].id;admF=fView;
+    const why=[...new Set(bad)];
+    audit("Toutes les formations supprimées",names);
+    toast(why.length?"Formations supprimées, sauf : "+why.join(", ")+" (refusé par Firebase : vérifie que les dernières règles sont publiées).":"Toutes les formations ont été supprimées. Renomme les trois formations de base et réécris leurs modules.");
+  }catch(e){fail(e)}
+  fWiping=false;renderFAdmin();
+}
 function renderFAdmin(){
   const box=$("#f-admin");if(!box)return;
   if(!FORMATIONS.some(f=>f.id===admF))admF=FORMATIONS[0].id;
@@ -5301,6 +5342,10 @@ function renderFAdmin(){
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
     else box.append(el("p",{class:"sup-line"},BASE_FORMATIONS.map(b=>fLabel(b.id)).join(", ")+" sont les formations de base : elles se renomment et leurs modules se modifient, mais elles ne peuvent pas être supprimées."));
+    box.append(el("div",{class:"panel f-wipe"},el("h3",{},"Repartir de zéro"),
+      el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Supprime toutes les formations créées, retire les inscriptions des agents et efface les modules, cours écrits, demandes, salons, bulletins et fiches d'évaluation. Les trois formations de base ("+BASE_FORMATIONS.map(b=>b.label).join(", ")+") ne peuvent pas disparaître : elles restent, vides, et se renomment. Action définitive : télécharge d'abord une sauvegarde (onglet Sauvegarde)."),
+      el("div",{class:"acc-row"},el("span",{class:"grow"}),
+        el("button",{type:"button",class:"x"+(fWipeArmed?" confirm":""),disabled:fWiping,onclick:wipeFormations},fWiping?"Suppression en cours…":fWipeArmed?"Confirmer : tout supprimer (définitif)":"Supprimer toutes les formations…"))));
   });
 }
 /* ---------- Administration › Identité du site ---------- */

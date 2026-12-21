@@ -1525,3 +1525,5 @@ html.bcso .tabs{background:var(--bg)}
 .site-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin:14px 0}
 .site-logo{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .site-logo-img{width:56px;height:56px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,.06);padding:4px}
+
+.f-wipe{margin-top:18px;border-color:rgba(255,110,110,.35)}

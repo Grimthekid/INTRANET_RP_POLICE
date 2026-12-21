@@ -1,13 +1,13 @@
 {
   "firebase": {
-    "apiKey": "AIzaSyAti9cUbsycKFk6IqbgxCTiFxooVwDQ738",
-    "authDomain": "sitepolicerp.firebaseapp.com",
-    "projectId": "sitepolicerp",
-    "storageBucket": "sitepolicerp.firebasestorage.app",
-    "messagingSenderId": "837854030060",
-    "appId": "1:837854030060:web:cd21f2c453967ce5acddc9"
+    "apiKey": "REMPLACER",
+    "authDomain": "REMPLACER.firebaseapp.com",
+    "projectId": "REMPLACER",
+    "storageBucket": "REMPLACER.firebasestorage.app",
+    "messagingSenderId": "REMPLACER",
+    "appId": "REMPLACER"
   },
-  "ownerUid": "qOHFaSM1BNgGm1nkFWYhVhl88Mq1",
+  "ownerUid": "REMPLACER",
   "emailDomain": "intranet.local",
   "siteUrl": "https://TON-PSEUDO.github.io/NOM-DU-DEPOT/",
   "site": {
