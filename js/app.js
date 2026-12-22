@@ -1456,19 +1456,27 @@ const EXAMS={
 };
 const ratings={};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-// questions de base + questions ajoutées par les admins (Firestore config/exam-ppa et config/exam-rookie)
+// questions d'origine (modifiables ou masquables : config/exam-base-<examen>) + questions ajoutées par les admins (config/exam-<examen>)
 function examQ(k){
-  const X=EXAMS[k],cats=Object.keys(X.CATS);
-  return [...X.Q,...(cfg["exam-"+k]||[]).filter(q=>q&&q.q).map(q=>({c:cats.includes(q.c)?q.c:cats[cats.length-1],q:String(q.q),g:Array.isArray(q.g)?q.g:[],b:Array.isArray(q.b)?q.b:[],e:!!q.e,id:q.id}))];
+  const X=EXAMS[k],cats=Object.keys(X.CATS),ov={},lines=a=>Array.isArray(a)?a.map(String):[];
+  for(const o of cfg["exam-base-"+k]||[])if(o&&Number.isInteger(o.o))ov[o.o]=o;
+  const base=[];
+  X.Q.forEach((q,i)=>{
+    const o=ov[i];if(o&&o.hide===true)return;
+    if(o&&o.q)base.push({c:cats.includes(o.c)?o.c:q.c,q:String(o.q),g:lines(o.g),b:lines(o.b),e:!!o.e,bi:i,edited:true});
+    else base.push({...q,bi:i});
+  });
+  return [...base,...(cfg["exam-"+k]||[]).filter(q=>q&&q.q).map(q=>({c:cats.includes(q.c)?q.c:cats[cats.length-1],q:String(q.q),g:Array.isArray(q.g)?q.g:[],b:Array.isArray(q.b)?q.b:[],e:!!q.e,id:q.id}))];
 }
-const qKey=(it,i)=>it.id||"b"+i;
-const qKeys={};
+const qKey=(it,i)=>it.id||(it.bi!==undefined?"b"+it.bi:"b"+i);
+const examSig=k=>JSON.stringify(examQ(k).map(it=>[it.c,it.q,it.g,it.b,!!it.e]));
+const qKeys={},qSigs={};
 const examMax=k=>examQ(k).length;
 // le seuil de réussite suit le nombre de questions (arrondi au demi-point)
 const examPass=k=>{const X=EXAMS[k];return Math.round(X.pass/X.Q.length*examMax(k)*2)/2};
 function noteOf(k){
   const X=EXAMS[k],n=examMax(k)-X.Q.length;
-  return esc(X.note)+(n?" "+esc(plural(n,"question")+" ajoutée"+(n>1?"s":"")+" par l'administration : la note est maintenant sur "+examMax(k)+" et le seuil de réussite passe à "+String(examPass(k)).replace(".",",")+"."):"");
+  return esc(X.note)+(n?" "+esc("L'administration a adapté les questions : la note est maintenant sur "+examMax(k)+" et le seuil de réussite passe à "+String(examPass(k)).replace(".",",")+"."):"");
 }
 function examQsHtml(k){
   const X=EXAMS[k],Q=examQ(k);let qs="",n=0;
@@ -1476,7 +1484,7 @@ function examQsHtml(k){
     qs+=`<section class="cat" data-cat="${cat}"><h2 class="section-title"><span class="stag">${esc(X.CATS[cat].tag)}</span>${esc(X.CATS[cat].label)}</h2><div class="list">`;
     Q.forEach((it,i)=>{if(it.c!==cat)return;n++;
       qs+=`<article class="q" id="${k}-q${i}"><div class="num">${String(n).padStart(2,"0")}</div><div class="q-body">
-        <p class="q-text">${it.e?'<span class="elim">Éliminatoire</span>':""}${it.id?'<span class="qadd">Ajoutée</span>':""}${esc(it.q)}</p>
+        <p class="q-text">${it.e?'<span class="elim">Éliminatoire</span>':""}${it.id?'<span class="qadd">Ajoutée</span>':it.edited?'<span class="qadd">Modifiée</span>':""}${esc(it.q)}</p>
         <div class="q-actions"><button class="reveal" type="button" data-i="${i}" aria-expanded="false" aria-controls="${k}-a${i}">Voir quoi écouter</button><span class="spacer"></span>
         ${["ok","mid","ko"].map(r=>`<button class="rate ${r}" type="button" data-i="${i}" data-r="${r}" aria-pressed="false">${X.labels[r]}</button>`).join("")}</div>
         <div class="answer" id="${k}-a${i}" hidden><div class="answer-grid"><div><h4 class="good">Bons signes</h4><ul>${it.g.map(x=>`<li>${esc(x)}</li>`).join("")||"<li>—</li>"}</ul></div><div><h4 class="bad">Signaux d'alerte</h4><ul>${it.b.map(x=>`<li>${esc(x)}</li>`).join("")||"<li>—</li>"}</ul></div></div></div>
@@ -1487,10 +1495,11 @@ function examQsHtml(k){
 }
 // recharge les questions quand un admin en ajoute ou en retire, sans perdre les notes déjà données
 function refreshExams(){
-  for(const k of ["ppa","rookie"]){
+  for(const k of ["ppa","ppal","rookie"]){
     if(!qKeys[k]||!$("#"+k+"-qs"))continue;
-    const keys=examQ(k).map(qKey);
-    if(keys.join("|")!==qKeys[k].join("|")){
+    const keys=examQ(k).map(qKey),sg=examSig(k);
+    if(keys.join("|")!==qKeys[k].join("|")||sg!==qSigs[k]){
+      qSigs[k]=sg;
       const old=ratings[k]||[],oldKeys=qKeys[k];
       ratings[k]=keys.map(key=>{const j=oldKeys.indexOf(key);return j>=0?old[j]:null});qKeys[k]=keys;
       $("#"+k+"-qs").innerHTML=examQsHtml(k);
@@ -1502,12 +1511,14 @@ function refreshExams(){
     renderQAdmin(k);
   }
 }
-// éditeur des questions ajoutées (administrateurs uniquement)
-const qUI={ppa:{c:"",q:"",g:"",b:"",e:false,armed:null},rookie:{c:"",q:"",g:"",b:"",e:false,armed:null}};
+// éditeur des questions (administrateurs uniquement) : questions d'origine (modifiables ou masquables) et questions ajoutées
+const qUI={};for(const k of ["ppa","ppal","rookie"])qUI[k]={c:"",q:"",g:"",b:"",e:false,armed:null,edit:null};
+const qLines=t=>String(t||"").split("\n").map(x=>x.trim()).filter(Boolean).slice(0,10).map(x=>x.slice(0,200));
+const qRefresh=k=>{const bx=$("#"+k+"-qadmin");if(bx){bx.dataset.sig="";renderQAdmin(k)}};
 function renderQAdmin(k){
   const box=$("#"+k+"-qadmin");if(!box)return;
-  const can=perm("admin"),list=cfg["exam-"+k]||[],u=qUI[k],X=EXAMS[k];
-  const sig=JSON.stringify([can,list,u.armed]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+  const can=perm("admin"),list=cfg["exam-"+k]||[],bov=cfg["exam-base-"+k]||[],u=qUI[k],X=EXAMS[k];
+  const sig=JSON.stringify([can,list,bov,u.armed,u.edit]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
   box.replaceChildren();if(!can)return;
   if(!u.c||!X.CATS[u.c])u.c=Object.keys(X.CATS)[0];
   const sel=el("select",{id:k+"-qa-c","aria-label":"Section de la question"},Object.entries(X.CATS).map(([id,c])=>{const o=el("option",{value:id},c.tag+" · "+c.label);if(id===u.c)o.selected=true;return o}));
@@ -1515,24 +1526,81 @@ function renderQAdmin(k){
   const ta=(id,ph,key,max)=>{const t=el("textarea",{id:k+"-qa-"+id,placeholder:ph,"aria-label":ph,maxlength:max});t.value=u[key];t.addEventListener("input",()=>{u[key]=t.value});return t};
   const q=ta("q","Intitulé de la question","q","300"),g=ta("g","Bons signes (un par ligne)","g","1500"),b=ta("b","Signaux d'alerte (un par ligne)","b","1500");
   const e=el("input",{type:"checkbox",id:k+"-qa-e"});e.checked=u.e;e.addEventListener("change",()=>{u.e=e.checked});
-  box.append(el("section",{class:"panel qadmin"},el("h3",{},"Questions ajoutées ("+list.length+")"),
-    el("p",{class:"bulk-txt"},"Réservé aux administrateurs. Les questions ajoutées apparaissent à la fin de leur section et comptent dans la note : le seuil de réussite s'ajuste tout seul."),
-    list.length?el("ul",{class:"entries",style:"padding:0;margin-bottom:14px;max-height:none"},list.map(it=>el("li",{class:"entry remarque"},
-      el("span",{class:"tag"},(X.CATS[it.c]||{}).chip||"Question"),
-      el("div",{class:"txt"},(it.e?"Éliminatoire · ":"")+it.q),
-      el("button",{type:"button",class:"x"+(u.armed===it.id?" confirm":""),"aria-label":"Supprimer cette question",onclick:()=>delQuestion(k,it.id)},u.armed===it.id?"Confirmer":"✕")))):null,
-    el("div",{class:"qa-form"},sel,q,el("div",{class:"answer-grid"},g,b),
-      el("div",{class:"acc-row"},el("label",{...lab,for:e.id},e,"Éliminatoire (notée « "+X.labels.ko+" » = refus)"),el("span",{class:"grow"}),
-        el("button",{type:"button",class:"primary",onclick:()=>addQuestion(k)},"Ajouter la question")))));
+  const ov={};for(const o of bov)if(o&&Number.isInteger(o.o))ov[o.o]=o;
+  const nHidden=X.Q.filter((_,i)=>ov[i]&&ov[i].hide).length;
+  const baseRows=X.Q.map((it,i)=>{
+    const o=ov[i],off=!!(o&&o.hide),mod=!!(o&&o.q&&!off),s=mod?o:it;
+    return el("li",{class:"entry remarque"+(off?" off":"")},
+      el("span",{class:"tag"},(X.CATS[s.c]||X.CATS[it.c]||{}).chip||"Question"),
+      el("div",{class:"txt"},(s.e?"Éliminatoire · ":"")+(mod?"[modifiée] ":"")+(off?"[masquée] ":"")+s.q),
+      off?null:el("button",{type:"button",class:"x",onclick:()=>qEditStart(k,"base",i)},"Modifier"),
+      el("button",{type:"button",class:"x",onclick:()=>qBaseToggle(k,i)},off?"Rétablir":"Masquer"),
+      mod?el("button",{type:"button",class:"x",title:"Revenir à la question d'origine",onclick:()=>qBaseReset(k,i)},"Original"):null);
+  });
+  box.append(
+    el("section",{class:"panel qadmin"},el("h3",{},"Questions d'origine ("+(X.Q.length-nHidden)+" visibles sur "+X.Q.length+")"),
+      el("p",{class:"bulk-txt"},"Chaque question d'origine peut être modifiée ou masquée. La note et le seuil de réussite s'ajustent tout seuls."),
+      el("ul",{class:"entries",style:"padding:0;margin-bottom:14px;max-height:none"},baseRows),
+      bov.length?el("div",{class:"acc-row"},el("span",{class:"grow"}),el("button",{type:"button",class:"x",onclick:()=>qBaseResetAll(k)},"Tout rétablir (questions d'origine)")):null),
+    el("section",{class:"panel qadmin"},el("h3",{},"Questions ajoutées ("+list.length+")"),
+      el("p",{class:"bulk-txt"},"Réservé aux administrateurs. Les questions ajoutées apparaissent à la fin de leur section et comptent dans la note."),
+      list.length?el("ul",{class:"entries",style:"padding:0;margin-bottom:14px;max-height:none"},list.map(it=>el("li",{class:"entry remarque"},
+        el("span",{class:"tag"},(X.CATS[it.c]||{}).chip||"Question"),
+        el("div",{class:"txt"},(it.e?"Éliminatoire · ":"")+it.q),
+        el("button",{type:"button",class:"x",onclick:()=>qEditStart(k,"added",it.id)},"Modifier"),
+        el("button",{type:"button",class:"x"+(u.armed===it.id?" confirm":""),"aria-label":"Supprimer cette question",onclick:()=>delQuestion(k,it.id)},u.armed===it.id?"Confirmer":"✕")))):null,
+      el("h4",{style:"margin:6px 0 10px"},u.edit?"Modifier la question":"Ajouter une question"),
+      el("div",{class:"qa-form"},sel,q,el("div",{class:"answer-grid"},g,b),
+        el("div",{class:"acc-row"},el("label",{...lab,for:e.id},e,"Éliminatoire (notée « "+X.labels.ko+" » = refus)"),el("span",{class:"grow"}),
+          u.edit?el("button",{type:"button",onclick:()=>qEditCancel(k)},"Annuler"):null,
+          el("button",{type:"button",class:"primary",onclick:()=>u.edit?saveQ(k):addQuestion(k)},u.edit?"Enregistrer les modifications":"Ajouter la question")))));
+}
+function qEditStart(k,kind,ref){
+  const u=qUI[k],X=EXAMS[k];let s;
+  if(kind==="base"){const o=(cfg["exam-base-"+k]||[]).find(x=>x&&x.o===ref&&x.q);s=o?{...X.Q[ref],...o}:X.Q[ref]}
+  else s=(cfg["exam-"+k]||[]).find(x=>x&&x.id===ref);
+  if(!s)return;
+  Object.assign(u,{c:s.c,q:s.q,g:(s.g||[]).join("\n"),b:(s.b||[]).join("\n"),e:!!s.e,edit:{kind,ref}});
+  qRefresh(k);const f=$("#"+k+"-qa-q");if(f){f.scrollIntoView({block:"center"});f.focus()}
+}
+function qEditCancel(k){Object.assign(qUI[k],{q:"",g:"",b:"",e:false,edit:null});qRefresh(k)}
+async function saveQ(k){
+  if(!perm("admin"))return;
+  const u=qUI[k],ed=u.edit,q=u.q.trim();
+  if(!ed)return;
+  if(!q){toast("Écris l'intitulé de la question.");return}
+  const fields={c:u.c,q:q.slice(0,300),g:qLines(u.g),b:qLines(u.b),e:!!u.e};
+  try{
+    if(ed.kind==="base")await db.doc("config/exam-base-"+k).set({items:[...(cfg["exam-base-"+k]||[]).filter(x=>x&&x.o!==ed.ref),{o:ed.ref,...fields}]});
+    else await db.doc("config/exam-"+k).set({items:(cfg["exam-"+k]||[]).map(x=>x.id===ed.ref?{...x,...fields}:x)});
+    Object.assign(u,{q:"",g:"",b:"",e:false,edit:null});qRefresh(k);
+    toast("Question modifiée");audit("Question modifiée ("+EXAMS[k].title+")",q.slice(0,150));
+  }catch(e){fail(e)}
+}
+async function qBaseToggle(k,i){
+  if(!perm("admin"))return;
+  const cur=cfg["exam-base-"+k]||[],o=cur.find(x=>x&&x.o===i),was=!!(o&&o.hide),X=EXAMS[k];
+  const items=was?cur.filter(x=>x!==o):[...cur.filter(x=>x&&x.o!==i),{o:i,hide:true}];
+  try{await db.doc("config/exam-base-"+k).set({items});toast(was?"Question rétablie":"Question masquée");audit((was?"Question rétablie":"Question masquée")+" ("+X.title+")",X.Q[i].q.slice(0,150))}catch(e){fail(e)}
+}
+async function qBaseReset(k,i){
+  if(!perm("admin"))return;
+  try{await db.doc("config/exam-base-"+k).set({items:(cfg["exam-base-"+k]||[]).filter(x=>x&&x.o!==i)});toast("Question d'origine rétablie");audit("Question d'origine rétablie ("+EXAMS[k].title+")",EXAMS[k].Q[i].q.slice(0,150))}catch(e){fail(e)}
+}
+async function qBaseResetAll(k){
+  if(!perm("admin"))return;
+  const u=qUI[k];
+  if(u.armed!=="all"){u.armed="all";renderQAdmin(k);clearTimeout(u.h);u.h=setTimeout(()=>{u.armed=null;renderQAdmin(k)},4000);return}
+  u.armed=null;
+  try{await db.doc("config/exam-base-"+k).set({items:[]});toast("Questions d'origine rétablies");audit("Questions d'origine rétablies ("+EXAMS[k].title+")","")}catch(e){fail(e)}
 }
 async function addQuestion(k){
   if(!perm("admin"))return;
   const u=qUI[k],q=u.q.trim(),list=cfg["exam-"+k]||[];
   if(!q){toast("Écris l'intitulé de la question.");return}
   if(list.length>=40){toast("40 questions ajoutées au maximum.");return}
-  const lines=t=>String(t||"").split("\n").map(x=>x.trim()).filter(Boolean).slice(0,10).map(x=>x.slice(0,200));
-  const item={id:"q"+Date.now().toString(36),c:u.c,q:q.slice(0,300),g:lines(u.g),b:lines(u.b),e:!!u.e};
-  try{await db.doc("config/exam-"+k).set({items:[...list,item]});Object.assign(u,{q:"",g:"",b:"",e:false});$("#"+k+"-qadmin").dataset.sig="";
+  const item={id:"q"+Date.now().toString(36),c:u.c,q:q.slice(0,300),g:qLines(u.g),b:qLines(u.b),e:!!u.e};
+  try{await db.doc("config/exam-"+k).set({items:[...list,item]});Object.assign(u,{q:"",g:"",b:"",e:false});qRefresh(k);
     toast("Question ajoutée au "+EXAMS[k].title);audit("Question ajoutée ("+EXAMS[k].title+")",q.slice(0,150))}catch(e){fail(e)}
 }
 async function delQuestion(k,id){
@@ -1544,7 +1612,7 @@ async function delQuestion(k,id){
 }
 function buildExam(k){
   const X=EXAMS[k];const root=$("#v-"+k);ratings[k]=new Array(examMax(k)).fill(null);
-  const qs=examQsHtml(k);qKeys[k]=examQ(k).map(qKey);
+  const qs=examQsHtml(k);qKeys[k]=examQ(k).map(qKey);qSigs[k]=examSig(k);
   root.innerHTML=`<div class="view-head"><div><p class="eyebrow">${X.eyebrow}</p><h2>${X.title}</h2><p class="lede">${X.lede}</p></div></div>
     <section class="sheet candidate" aria-label="Informations du candidat">
       ${X.fields.map(f=>`<div class="field"><label for="${k}-f-${f.id}">${f.label}</label><input id="${k}-f-${f.id}" type="text" placeholder="${f.ph}"></div>`).join("")}
@@ -4144,46 +4212,85 @@ function coursHideBox(k,label){
   return el("label",{class:"cours-hide"+(on?" on":"")},el("input",{type:"checkbox",checked:on,onchange:ev=>saveCours(k,{hidden:ev.target.checked},ev.target.checked?label+" masqué aux agents":label+" de nouveau visible")}),
     " Masquer "+label.toLowerCase()+" aux agents",el("span",{class:"sup-line"},on?" — seuls les formateurs le voient en ce moment.":""));
 }
-// cours PPA / PPA armes lourdes : case pour les formateurs, onglet masqué pour les autres
+// cours PPA / PPA armes lourdes : texte écrit par les formateurs (sinon cours d'origine), boutons pour les formateurs, onglet masqué pour les autres
 function applyCoursHide(){
+  const def={ppa:()=>PPA_COURS,ppal:()=>PPAL_COURS},ttl={ppa:"Cours du test PPA",ppal:"Cours du PPA armes lourdes"};
   for(const [k,tabs,cid,set,label] of [["ppa","#ppa-tabs","#ppa-cours",()=>setPpaTab,"Le cours PPA"],["ppal","#ppal-tabs","#ppal-cours",()=>setPpalTab,"Le cours PPA armes lourdes"]]){
     const chip=document.querySelector(tabs+' .chip[data-t="cours"]'),box=$(cid);if(!chip||!box)continue;
     const hid=coursHidden(k);chip.hidden=hid;
-    if(hid&&!box.hidden)set()(k==="ppa"?"hist":"hist");
+    if(hid&&!box.hidden)set()("hist");
+    const c=coursOf(k),text=(c.text||"").trim(),canE=canEditCours(k),editing=coursEdit===k&&canE;
+    let body=box.querySelector(":scope > .cours-body");
+    if(!body){body=el("div",{class:"cours-body"});box.append(body)}
+    const bsig=JSON.stringify([text,editing]);
+    if(body.dataset.sig!==bsig){
+      body.dataset.sig=bsig;
+      if(editing)body.replaceChildren(coursEditorPanel(k,ttl[k],c.text||htmlToMd(def[k]())));
+      else if(text)body.replaceChildren(el("div",{class:"cours"},el("section",{class:"panel"},mdBlock(text))));
+      else body.innerHTML=def[k]();
+    }
     let ctl=box.querySelector(":scope > .cours-ctl");
-    const want=canEditCours(k);
-    if(!want){if(ctl)ctl.remove();continue}
-    const sig=String(coursOf(k).hidden===true);
+    if(!canE){if(ctl)ctl.remove();continue}
+    const sig=JSON.stringify([c.hidden===true,!!text,editing]);
     if(ctl&&ctl.dataset.sig===sig)continue;
     if(ctl)ctl.remove();
-    ctl=el("div",{class:"cours-ctl notice","data-sig":sig},coursHideBox(k,label));
+    ctl=el("div",{class:"cours-ctl notice","data-sig":sig},coursHideBox(k,label),
+      editing?null:el("button",{type:"button",class:"small",onclick:()=>{coursEdit=k;renderShell()}},"Modifier le cours"),
+      text&&!editing?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Cours d'origine rétabli")},"Rétablir le cours d'origine"):null);
     box.prepend(ctl);
   }
+}
+// texte d'origine d'un cours (modifiable ensuite par les formateurs) : Mary et SWAT ; les cours PPA / PPAL ont le leur en HTML
+const defaultCours=k=>k==="ppa"||k==="ppal"?"":isMari(k)?MARI_COURS:isSwat(k)?SWAT_MANUAL:"";
+// convertit un cours HTML d'origine en texte mis en forme (pour partir de lui dans l'éditeur)
+function htmlToMd(html){
+  const d=new DOMParser().parseFromString(html,"text/html"),out=[];
+  const inl=n=>{
+    if(n.nodeType===3)return n.textContent.replace(/\s+/g," ");
+    if(n.nodeType!==1)return "";
+    const s=[...n.childNodes].map(inl).join(""),tg=n.tagName.toLowerCase();
+    if(tg==="b"||tg==="strong"||(n.classList&&n.classList.contains("elim")))return s.trim()?"**"+s.trim()+"**":"";
+    if(tg==="i"||tg==="em")return s.trim()?"*"+s.trim()+"*":"";
+    return tg==="br"?" ":s;
+  };
+  const blk=n=>{
+    if(n.nodeType!==1)return;
+    const tg=n.tagName.toLowerCase();
+    if(tg==="h2"||tg==="h3"){out.push("","## "+inl(n).trim());return}
+    if(tg==="p"){const s=inl(n).trim();if(s)out.push("",s);return}
+    if(tg==="ul"||tg==="ol"){out.push("");[...n.children].forEach(li=>out.push("- "+inl(li).trim()));return}
+    if(tg==="table"){out.push("");n.querySelectorAll("tr").forEach(tr=>out.push("- "+[...tr.children].map(c=>inl(c).trim()).filter(Boolean).join(" — ")));return}
+    [...n.childNodes].forEach(blk);
+  };
+  [...d.body.childNodes].forEach(blk);
+  return out.join("\n").replace(/^\n+/,"").replace(/\n{3,}/g,"\n\n");
+}
+// éditeur de cours (formations et cours PPA) : texte à gauche, aperçu à droite
+function coursEditorPanel(k,title,prefill){
+  const ta=el("textarea",{id:"fc-cours-ta",rows:"16",maxlength:"30000",class:"cours-ta","aria-label":"Texte du cours"});
+  ta.value=coursDraft[k]!==undefined?coursDraft[k]:prefill;
+  const prev=el("div",{class:"cours-prev"},mdBlock(ta.value||"*Aperçu du cours*")),cnt=el("span",{class:"sup-line"},ta.value.length+" / 30000");
+  ta.addEventListener("input",()=>{coursDraft[k]=ta.value;prev.replaceChildren(mdBlock(ta.value||"*Aperçu du cours*"));cnt.textContent=ta.value.length+" / 30000"});
+  return el("section",{class:"panel cours-edit"},
+    el("h3",{},"✏️ "+title),
+    el("p",{class:"sup-line"},"Mise en forme : « # Titre », « ## Sous-titre », « - » pour une liste, **gras**, *italique*, « --- » pour une séparation. L'aperçu se met à jour à droite."),
+    el("div",{class:"cours-cols"},ta,prev),
+    el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),
+      el("button",{type:"button",onclick:()=>{coursEdit=null;delete coursDraft[k];renderShell()}},"Annuler"),
+      el("button",{type:"button",class:"primary",onclick:async()=>{await saveCours(k,{text:ta.value},"Cours enregistré");coursEdit=null;delete coursDraft[k];renderShell()}},"Enregistrer le cours")));
 }
 // cours d'une formation : lu par les inscrits, écrit par les formateurs (et le Lead / Co-Lead)
 function formationCoursPanel(fd){
   if(!fd||!me)return null;
-  const k=fd.id,c=coursOf(k),edit=canEditCours(k),text=(c.text||"").trim();
+  const k=fd.id,c=coursOf(k),edit=canEditCours(k),dflt=defaultCours(k),text=(c.text||"").trim()||dflt.trim();
   if(!edit&&(!text||c.hidden))return null;
-  if(coursEdit===k){
-    const ta=el("textarea",{id:"fc-cours-ta",rows:"16",maxlength:"30000",class:"cours-ta","aria-label":"Texte du cours"});
-    ta.value=coursDraft[k]!==undefined?coursDraft[k]:(c.text||"");
-    const prev=el("div",{class:"cours-prev"},mdBlock(ta.value||"*Aperçu du cours*"));
-    ta.addEventListener("input",()=>{coursDraft[k]=ta.value;prev.replaceChildren(mdBlock(ta.value||"*Aperçu du cours*"));cnt.textContent=ta.value.length+" / 30000"});
-    const cnt=el("span",{class:"sup-line"},ta.value.length+" / 30000");
-    return el("section",{class:"panel cours-edit"},
-      el("h3",{},"✏️ Cours de la formation "+fd.label),
-      el("p",{class:"sup-line"},"Mise en forme : « # Titre », « ## Sous-titre », « - » pour une liste, **gras**, *italique*, « --- » pour une séparation. L'aperçu se met à jour à droite."),
-      el("div",{class:"cours-cols"},ta,prev),
-      el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),
-        el("button",{type:"button",onclick:()=>{coursEdit=null;delete coursDraft[k];renderShell()}},"Annuler"),
-        el("button",{type:"button",class:"primary",onclick:async()=>{await saveCours(k,{text:ta.value},"Cours enregistré");coursEdit=null;delete coursDraft[k];renderShell()}},"Enregistrer le cours")));
-  }
+  if(coursEdit===k)return coursEditorPanel(k,"Cours de la formation "+fd.label,c.text||dflt);
   if(!text)return el("section",{class:"panel cours-empty"},el("b",{},"📘 Cours de la formation"),el("span",{class:"sup-line"}," Aucun cours écrit pour l'instant."),
     el("button",{type:"button",class:"primary small",onclick:()=>{coursEdit=k;renderShell()}},"Écrire le cours"));
   return el("details",{class:"panel manual-panel"},
     el("summary",{},el("b",{},"📘 Cours de la formation "+fd.label),el("span",{class:"sup-line"},(c.updatedBy?" — mis à jour par "+c.updatedBy+" le "+fmtDateTime(c.updatedAt):"")+(c.hidden?" · masqué aux agents":""))),
-    edit?el("div",{class:"acc-row cours-tools"},el("button",{type:"button",class:"small",onclick:()=>{coursEdit=k;renderShell()}},"Modifier le cours"),coursHideBox(k,"Le cours")):null,
+    edit?el("div",{class:"acc-row cours-tools"},el("button",{type:"button",class:"small",onclick:()=>{coursEdit=k;renderShell()}},"Modifier le cours"),coursHideBox(k,"Le cours"),
+      c.text&&dflt?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Texte d'origine rétabli")},"Rétablir le texte d'origine"):null):null,
     mdBlock(text));
 }
 
@@ -4205,12 +4312,14 @@ function mdBlock(text){
 const MARI_COURS="# Formation Mary — Patrouille motorisée\n**Rédigé par :** [Nom de l'auteur] — Matricule [N°]\n\n---\n## 1. Correction des questions\n#### 1. Qu'est-ce que la formation en quinconce ?\nC'est une formation de circulation en groupe où les motos roulent décalées, **jamais côte à côte**, afin de conserver de l'espace de manœuvre et une bonne visibilité.\n#### 2. Quelle distance minimale est recommandée entre chaque moto ?\nLe minimum recommandé est de **2 secondes** entre chaque moto. Il faut raisonner d'abord en secondes, puis adapter selon la vitesse, la météo et la route.\n#### 3. Dans quels cas faut-il passer en file indienne ?\nDans les **virages serrés**, sur **route étroite**, en cas de **mauvaise visibilité**, sur **chaussée dégradée** ou dans les **intersections complexes**.\n#### 4. Quel est le rôle du motard de fermeture ?\nIl **surveille l'arrière du groupe**, vérifie qu'aucun agent ne décroche et signale les incidents ou les retards.\n#### 5. Donne un exemple de communication radio utile en patrouille Mary.\n**Exemple :** « Mary 77, départ en patrouille, formation quinconce. »\nAutres exemples possibles : « Passage en file indienne », « Obstacle sur chaussée », « Arrêt nécessaire, je quitte la formation. »\n\n---\n## 2. Rappels essentiels\n- **Jamais** de roulage côte à côte en patrouille normale.\n- Le **chef de patrouille** fixe l'allure et l'itinéraire.\n- Le groupe **ralentit** si un motard décroche : on ne prend pas de risque pour recoller.\n- Le quinconce n'est utilisé que **lorsque la route s'y prête**.\n- La **sécurité prime toujours** sur la vitesse et la démonstration.\n\n---\n## 3. Barème d'évaluation rapide\n- **Maîtrise de la formation** : OK / À revoir\n- **Respect des distances** : OK / À revoir\n- **Communication radio** : OK / À revoir\n\n*Validation recommandée si les fondamentaux sont acquis et appliqués avec régularité.*";
 const isMari=id=>{const f=FORMATIONS.find(x=>x.id===id);return id==="marie"||(!!f&&/\bmar(i|ie|y)\b/.test(normName(f.label)))};
 function mariCoursPanel(fd){
+  return null; // repris par le panneau « Cours de la formation » (formationCoursPanel), modifiable
   if(!fd||!me||!isMari(fd.id))return null;
   return el("details",{class:"panel manual-panel"},
     el("summary",{},el("b",{},"📘 Formation Mary"),el("span",{class:"sup-line"}," — patrouille motorisée : questions et réponses, rappels essentiels et barème")),
     mdBlock(MARI_COURS));
 }
 function swatManualPanel(fd){
+  return null; // repris par le panneau « Cours de la formation » (formationCoursPanel), modifiable
   if(!fd||!isSwat(fd.id)||!me)return null;
   const d=el("details",{class:"panel manual-panel"},
     el("summary",{},el("b",{},"📘 Manuel de formation théorique"),el("span",{class:"sup-line"}," — à lire au candidat avant le questionnaire oral")),
@@ -4853,7 +4962,7 @@ buildExam("ppa");buildExam("rookie");
   const exam=el("div",{id:"ppa-exam"});[...root.children].filter(c=>c!==head).forEach(c=>exam.append(c));
   const tabs=el("div",{class:"filters",id:"ppa-tabs",role:"group","aria-label":"Partie du Test PPA",style:"margin:0 0 14px"},
     [["exam","Questionnaire"],["cours","Cours"],["hist","Historique"]].map(([t,l])=>el("button",{class:"chip",type:"button","data-t":t,"aria-pressed":String(t==="exam"),onclick:()=>setPpaTab(t)},l)));
-  const cours=el("div",{id:"ppa-cours",hidden:true});cours.innerHTML=PPA_COURS;
+  const cours=el("div",{id:"ppa-cours",hidden:true});cours.innerHTML=`<div class="cours-body">${PPA_COURS}</div>`;
   const q=el("input",{type:"search",id:"ppa-hq",placeholder:"Rechercher une personne…","aria-label":"Rechercher une personne"});
   q.addEventListener("input",()=>{ppaHistQ=q.value;renderPpaHist()});
   const hist=el("div",{id:"ppa-hist",hidden:true},el("div",{class:"toolbar"},q,el("span",{class:"sup-line",id:"ppa-hist-count"})),el("div",{class:"grid",id:"ppa-hist-list"}));
@@ -4896,7 +5005,7 @@ buildExam("ppal");
   const tabs=el("div",{class:"filters",id:"ppal-tabs",role:"group","aria-label":"Partie du PPA armes lourdes",style:"margin:0 0 14px"},
     [["exam","Questionnaire et pratique"],["cours","Cours"],["hist","Historique"]].map(([t,l])=>el("button",{class:"chip",type:"button","data-t":t,"aria-pressed":String(t==="exam"),onclick:()=>setPpalTab(t)},l)));
   const ro=el("div",{class:"notice",id:"ppal-ro",hidden:true},"Le cours et l'historique sont ouverts à tous les agents. Seuls les agents avec le rôle « Test PPA », les administrateurs et le propriétaire font passer l'examen.");
-  const cours=el("div",{id:"ppal-cours",hidden:true});cours.innerHTML=PPAL_COURS;
+  const cours=el("div",{id:"ppal-cours",hidden:true});cours.innerHTML=`<div class="cours-body">${PPAL_COURS}</div>`;
   const hist=el("div",{id:"ppal-hist",hidden:true},el("div",{class:"grid",id:"ppal-hist-list"}));
   root.append(tabs,ro,exam,cours,hist);
   const ag=el("select",{id:"ppal-agent","aria-label":"Lier à un agent (facultatif)"});

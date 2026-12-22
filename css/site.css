@@ -1527,3 +1527,6 @@ html.bcso .tabs{background:var(--bg)}
 .site-logo-img{width:56px;height:56px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,.06);padding:4px}
 
 .f-wipe{margin-top:18px;border-color:rgba(255,110,110,.35)}
+
+.entry.off{opacity:.5}
+.cours-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
