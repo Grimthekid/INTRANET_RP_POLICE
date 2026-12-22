@@ -4226,7 +4226,7 @@ function applyCoursHide(){
     if(body.dataset.sig!==bsig){
       body.dataset.sig=bsig;
       if(editing)body.replaceChildren(coursEditorPanel(k,ttl[k],c.text||htmlToMd(def[k]())));
-      else if(text)body.replaceChildren(el("div",{class:"cours"},el("section",{class:"panel"},mdBlock(text))));
+      else if(text){const m=mdBlock(text);body.replaceChildren(m.classList.contains("cours")?m:el("div",{class:"cours"},el("section",{class:"panel"},m)))}
       else body.innerHTML=def[k]();
     }
     let ctl=box.querySelector(":scope > .cours-ctl");
@@ -4257,23 +4257,37 @@ function htmlToMd(html){
     if(n.nodeType!==1)return;
     const tg=n.tagName.toLowerCase();
     if(tg==="h2"||tg==="h3"){out.push("","## "+inl(n).trim());return}
-    if(tg==="p"){const s=inl(n).trim();if(s)out.push("",s);return}
-    if(tg==="ul"||tg==="ol"){out.push("");[...n.children].forEach(li=>out.push("- "+inl(li).trim()));return}
-    if(tg==="table"){out.push("");n.querySelectorAll("tr").forEach(tr=>out.push("- "+[...tr.children].map(c=>inl(c).trim()).filter(Boolean).join(" — ")));return}
+    if(tg==="p"){const s=inl(n).trim();if(s)out.push("",(n.classList.contains("cours-warn")?"> ":"")+s);return}
+    if(tg==="ul"){out.push("");[...n.children].forEach(li=>out.push("- "+inl(li).trim()));return}
+    if(tg==="ol"){out.push("");[...n.children].forEach((li,i)=>out.push((i+1)+". "+inl(li).trim()));return}
+    if(tg==="table"){out.push("");n.querySelectorAll("tr").forEach(tr=>out.push("| "+[...tr.children].map(c=>inl(c).trim().replace(/\|/g,"/")).join(" | ")+" |"));return}
     [...n.childNodes].forEach(blk);
   };
   [...d.body.childNodes].forEach(blk);
   return out.join("\n").replace(/^\n+/,"").replace(/\n{3,}/g,"\n\n");
 }
-// éditeur de cours (formations et cours PPA) : texte à gauche, aperçu à droite
+// éditeur de cours (formations et cours PPA) : texte à gauche, aperçu à droite, boutons pour insérer cartes, tableaux, cases à cocher…
 function coursEditorPanel(k,title,prefill){
   const ta=el("textarea",{id:"fc-cours-ta",rows:"16",maxlength:"30000",class:"cours-ta","aria-label":"Texte du cours"});
   ta.value=coursDraft[k]!==undefined?coursDraft[k]:prefill;
   const prev=el("div",{class:"cours-prev"},mdBlock(ta.value||"*Aperçu du cours*")),cnt=el("span",{class:"sup-line"},ta.value.length+" / 30000");
   ta.addEventListener("input",()=>{coursDraft[k]=ta.value;prev.replaceChildren(mdBlock(ta.value||"*Aperçu du cours*"));cnt.textContent=ta.value.length+" / 30000"});
+  const ins=txt=>{ // insère le modèle à la position du curseur
+    const s=ta.selectionStart,e=ta.selectionEnd,v=ta.value,pre=s>0&&v[s-1]!=="\n"?"\n":"";
+    ta.value=v.slice(0,s)+pre+txt+v.slice(e);
+    const p=s+pre.length+txt.length;ta.focus();ta.setSelectionRange(p,p);
+    ta.dispatchEvent(new Event("input"));
+  };
+  const tools=el("div",{class:"cours-toolbar",role:"group","aria-label":"Insérer"},
+    [["▭ Carte","## Titre de la carte\nTexte de la carte.\n"],
+     ["▦ Tableau","| Colonne 1 | Colonne 2 |\n|---|---|\n| Case | Case |\n| Case | Case |\n"],
+     ["☐ Case à cocher","- [ ] Point à vérifier\n"],
+     ["1. Liste numérotée","1. Première étape\n2. Deuxième étape\n"],
+     ["⚠ Avertissement","> Attention : à ne jamais oublier.\n"]].map(([l,x])=>el("button",{type:"button",class:"small",onclick:()=>ins(x)},l)));
   return el("section",{class:"panel cours-edit"},
     el("h3",{},"✏️ "+title),
-    el("p",{class:"sup-line"},"Mise en forme : « # Titre », « ## Sous-titre », « - » pour une liste, **gras**, *italique*, « --- » pour une séparation. L'aperçu se met à jour à droite."),
+    el("p",{class:"sup-line"},"Les boutons insèrent un modèle à l'endroit du curseur. Avec au moins deux « ## Titre », chaque « ## » devient une carte, comme dans les anciens cours. Autres formes : « # Titre », « - » pour une liste, **gras**, *italique*, « --- » pour une séparation."),
+    tools,
     el("div",{class:"cours-cols"},ta,prev),
     el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),
       el("button",{type:"button",onclick:()=>{coursEdit=null;delete coursDraft[k];renderShell()}},"Annuler"),
@@ -4294,17 +4308,45 @@ function formationCoursPanel(fd){
     mdBlock(text));
 }
 
-function mdBlock(text){
-  const root=el("div",{class:"manual"});let ul=null;
+// texte mis en forme -> page. Avec au moins deux « ## Titre », chaque « ## » devient une carte (comme les anciens cours).
+// Tableaux : « | a | b | » ; cases à cocher : « - [ ] » ; avertissement : « > » ; listes numérotées : « 1. »
+function mdBlock(text,opts={}){
+  text=String(text||"");
+  const cards=opts.cards!==undefined?!!opts.cards:(text.match(/^##\s/gm)||[]).length>=2;
+  const root=el("div",{class:cards?"cours":"manual"});
+  let cur=root,list=null,listTag="",tbl=null,tbody=null,lastRow=null;
+  const cells=l=>l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(c=>c.trim());
   for(const raw of text.split("\n")){
     const line=raw.replace(/\s+$/,"");
-    if(/^\s*-\s+/.test(line)){if(!ul){ul=el("ul",{});root.append(ul)}ul.append(el("li",{},mdInline(line.replace(/^\s*-\s+/,""))));continue}
-    ul=null;
+    if(/^\s*\|.*\|\s*$/.test(line)){
+      list=null;listTag="";
+      const cs=cells(line);
+      if(!tbl){tbody=el("tbody",{});tbl=el("table",{class:"bulk-table"},tbody);cur.append(el("div",{class:"md-table"},tbl))}
+      if(cs.every(c=>/^:?-{2,}:?$/.test(c))){if(lastRow)[...lastRow.children].forEach(td=>{const th=el("th",{});th.append(...td.childNodes);td.replaceWith(th)});continue}
+      lastRow=el("tr",{},cs.map(c=>el("td",{},mdInline(c))));tbody.append(lastRow);continue;
+    }
+    tbl=null;tbody=null;lastRow=null;
+    const ol=line.match(/^\s*\d+[.)]\s+(.*)$/),ul=line.match(/^\s*-\s+(.*)$/);
+    if(ul||ol){
+      const tag=ol?"ol":"ul";
+      if(!list||listTag!==tag){list=el(tag,{});listTag=tag;cur.append(list)}
+      const body=(ol||ul)[1],ck=ul&&body.match(/^\[( |x|X)\]\s+(.*)$/);
+      list.append(ck?el("li",{class:"md-check"},el("span",{class:"md-box","aria-hidden":"true"},ck[1]===" "?"☐":"☑"),mdInline(ck[2])):el("li",{},mdInline(body)));
+      continue;
+    }
+    list=null;listTag="";
     if(!line.trim())continue;
-    if(/^---+$/.test(line.trim())){root.append(el("hr",{}));continue}
+    if(/^---+$/.test(line.trim())){cur.append(el("hr",{}));continue}
+    const q=line.match(/^>\s?(.*)$/);if(q){cur.append(el("p",{class:"cours-warn"},mdInline(q[1])));continue}
     const h=line.match(/^(#{1,4})\s+(.*)$/);
-    if(h){root.append(el(h[1].length<=1?"h3":"h4",{},mdInline(h[2])));continue}
-    root.append(el("p",{},mdInline(line)));
+    if(h){
+      const n=h[1].length;
+      if(cards&&n===2){cur=el("section",{class:"panel"},el("h3",{},mdInline(h[2])));root.append(cur)}
+      else if(cards&&n===1){cur=root;root.append(el("h3",{class:"md-title"},mdInline(h[2])))}
+      else cur.append(el(n<=1?"h3":"h4",{},mdInline(h[2])));
+      continue;
+    }
+    cur.append(el("p",{},mdInline(line)));
   }
   return root;
 }

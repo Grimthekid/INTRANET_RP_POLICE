@@ -1530,3 +1530,13 @@ html.bcso .tabs{background:var(--bg)}
 
 .entry.off{opacity:.5}
 .cours-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+
+/* cours : cartes, tableaux, cases à cocher */
+.cours-toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.md-table{overflow-x:auto;margin:0 0 10px}
+.md-table table{border-collapse:collapse;width:100%}
+.md-table td,.md-table th{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left;vertical-align:top}
+.md-table th{color:var(--gold,#e0b44a)}
+.md-title{margin:0 0 4px}
+li.md-check{list-style:none;margin-left:-1.1rem}
+.md-box{margin-right:8px;font-size:1.05em}
