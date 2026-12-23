@@ -4184,9 +4184,13 @@ const SWAT_QCM=[{"id": "q1", "part": "Connaissances générales", "label": "Quel
 const SWAT_MANUAL=`# LOS SANTOS POLICE DEPARTMENT\n## MANUEL DE FORMATION THÉORIQUE – UNITÉ SWAT\n\n**Direction :** [Nom du directeur du SWAT]  \n**Fonction :** Lieutenant en chef – Directeur du SWAT  \n**Responsable pédagogique :** [Nom de l'instructeur] – Instructeur PA et SWAT  \n**Public concerné :** Officiers 3 souhaitant intégrer le SWAT.\n\n---\n\n### INTRODUCTION – À LIRE AU CANDIDAT\n\nBienvenue à cette première étape du recrutement de l'unité SWAT du ${T.c1n}.\n\nAvant de commencer, vous devez comprendre une chose essentielle : intégrer le SWAT n'est pas une récompense liée à votre ancienneté ou à votre grade. C'est une responsabilité supplémentaire qui exige du sérieux, de la discipline et un engagement constant.\n\nLe SWAT est une unité spécialisée du ${T.c1} dont la mission est d'intervenir dans des situations particulièrement sensibles ou complexes nécessitant une coordination renforcée et des compétences spécifiques.\n\nChaque membre représente l'ensemble du département. Son comportement, ses décisions et son professionnalisme peuvent avoir des conséquences sur l'image du ${T.c1}.\n\nÀ la fin de cette lecture, un questionnaire oral vous sera proposé. Vos réponses permettront à l'instructeur d'évaluer votre compréhension et de décider si vous êtes autorisé à poursuivre le processus de recrutement.\n\n# CHAPITRE 1 – LES MISSIONS DU SWAT\n\nLe SWAT est une unité spécialisée intervenant notamment lors de situations nécessitant des moyens humains et une organisation spécifiques.\n\nSes missions peuvent comprendre :\n\n- L'assistance lors d'opérations policières sensibles.\n- L'intervention lors de situations à haut risque.\n- La sécurisation de zones dangereuses.\n- L'assistance aux unités de patrouille.\n- La gestion de situations impliquant des individus lourdement armés.\n- La protection des civils et des agents.\n- La participation aux opérations spéciales organisées par le ${T.c1}.\n\nLe SWAT n'a pas vocation à remplacer les patrouilles classiques.\n\nIl intervient en complément des autres unités, selon les besoins et les décisions de la hiérarchie.\n\n# CHAPITRE 2 – LA HIÉRARCHIE DU SWAT\n\nLe respect de la hiérarchie est indispensable au bon fonctionnement de l'unité.\n\nLa structure actuelle est organisée comme suit :\n\n**LEAD – [Nom]**\nLieutenant en chef et directeur du SWAT. Il assure la direction générale, l'organisation, le recrutement et le développement de l'unité.\n\n**CO-LEAD – [Nom]**\nIl seconde le directeur et participe à la gestion quotidienne ainsi qu'à l'encadrement des membres.\n\n**SUPERVISEUR – [Nom]**\nIl surveille le fonctionnement de l'unité, accompagne les membres et veille au respect des consignes.\n\n**INSTRUCTEUR – [Nom]**\nIl assure la formation, la transmission des connaissances et l'évaluation des candidats.\n\n**MEMBRES OPÉRATIONNELS – [Noms]**\nIls participent aux missions, aux entraînements et à l'accompagnement des nouveaux membres.\n\nChaque membre doit respecter les décisions de ses supérieurs et rendre compte de ses actions.\n\nAucun membre ne peut décider seul de modifier les consignes générales de l'unité.\n\n# CHAPITRE 3 – DISCIPLINE ET COMPORTEMENT\n\nUn membre du SWAT doit respecter des règles de comportement strictes.\n\nIl doit notamment :\n\n- Respecter tous les membres du ${T.c1}, quel que soit leur grade.\n- Respecter les ordres de ses supérieurs.\n- Garder son calme dans les situations difficiles.\n- Ne jamais utiliser son statut pour intimider gratuitement un citoyen.\n- Respecter les procédures du département.\n- Faire preuve de discrétion concernant les informations internes.\n- Éviter les conflits personnels durant le service.\n- Maintenir une attitude professionnelle en toutes circonstances.\n\nLe SWAT ne donne aucun droit supplémentaire en dehors des responsabilités liées à sa fonction.\n\nTout comportement inapproprié pourra entraîner un rappel à l'ordre, une sanction ou une exclusion de l'unité selon la gravité des faits.\n\n# CHAPITRE 4 – COMMUNICATION ET TRAVAIL D'ÉQUIPE\n\nLa communication constitue l'un des piliers fondamentaux du SWAT.\n\nUne mauvaise communication peut compromettre une intervention et mettre en difficulté les autres agents.\n\nChaque membre doit :\n\n- Utiliser correctement les communications radio.\n- Transmettre des informations claires et utiles.\n- Éviter de parler inutilement sur les fréquences.\n- Écouter les consignes du responsable d'intervention.\n- Signaler immédiatement une difficulté.\n- Informer ses collègues de toute évolution importante.\n- Ne jamais abandonner son équipe sans en informer son responsable.\n\nLe travail individuel ne doit jamais prendre le dessus sur la coordination collective.\n\nUn bon agent n'est pas celui qui cherche à se démarquer, mais celui qui contribue à la réussite de son équipe.\n\n# CHAPITRE 5 – PRISE DE DÉCISION ET MAÎTRISE DE SOI\n\nLes situations rencontrées par le SWAT peuvent être stressantes et imprévisibles.\n\nUn membre doit être capable de réfléchir avant d'agir.\n\nIl doit notamment savoir :\n\n- Évaluer une situation avant de prendre une décision.\n- Respecter les consignes reçues.\n- Adapter son comportement à l'évolution des événements.\n- Éviter les initiatives inutiles ou dangereuses.\n- Préserver la sécurité des civils et de ses collègues.\n- Reconnaître ses erreurs et en informer sa hiérarchie.\n\nToute intervention doit respecter les principes de nécessité, de proportionnalité et les règles d'engagement du ${T.c1}.\n\nLa précipitation et l'excès de confiance ne sont jamais des qualités opérationnelles.\n\n# CHAPITRE 6 – RESPONSABILITÉS D'UN MEMBRE SWAT\n\nIntégrer le SWAT implique des responsabilités supplémentaires.\n\nChaque membre doit :\n\n- Participer régulièrement aux entraînements.\n- Connaître les procédures internes.\n- Entretenir ses compétences.\n- Respecter le matériel mis à disposition.\n- Maintenir une bonne condition physique.\n- Respecter la confidentialité des opérations.\n- Faire preuve de disponibilité selon les engagements convenus.\n- Représenter dignement l'unité.\n\nUn membre qui ne respecte plus les exigences de l'unité pourra être convoqué par la direction afin de faire le point sur sa situation.\n\n# CHAPITRE 7 – ESPRIT D'ÉQUIPE ET COHÉSION\n\nLe SWAT repose sur la confiance entre ses membres.\n\nChaque agent doit pouvoir compter sur ses collègues.\n\nL'ancienneté, le grade ou les affinités personnelles ne doivent jamais influencer le fonctionnement de l'équipe.\n\nLa solidarité, le respect et l'entraide sont indispensables.\n\nLes désaccords doivent être réglés dans un cadre professionnel et, si nécessaire, remontés à la hiérarchie.\n\n# CHAPITRE 8 – LE RECRUTEMENT ET L'EXIGENCE\n\nL'intégration au SWAT se déroule en plusieurs étapes.\n\n**Première phase : formation théorique et questionnaire oral.**\n\nLe candidat doit démontrer qu'il comprend les missions, les responsabilités, la hiérarchie et les règles de fonctionnement de l'unité.\n\n**Deuxième phase : évaluations pratiques.**\n\nLe candidat devra réussir :\n\n- Un test physique.\n- Un test de terrain.\n- Un test psychotechnique organisé par les EMS.\n\nLa réussite d'une seule épreuve ne garantit pas l'admission.\n\nLa direction du SWAT étudiera l'ensemble des résultats avant de prendre une décision.\n\n# CONCLUSION – À LIRE AU CANDIDAT\n\nVous venez de terminer la première partie de votre formation théorique.\n\nVous devez désormais comprendre que le SWAT ne recherche pas simplement des agents capables de participer à des interventions.\n\nNous recherchons des agents capables de réfléchir, de communiquer, de respecter leurs collègues et de représenter le ${T.c1} avec sérieux.\n\nVotre grade d'Officier 3 vous permet de présenter votre candidature, mais il ne vous garantit aucune place au sein de notre unité.\n\nLa suite de votre recrutement dépendra de vos connaissances, de vos résultats et de votre comportement.\n\n**Le SWAT est une responsabilité. Pas un privilège.**\n\n*FIN DU MANUEL THÉORIQUE*\n\n**[Nom du directeur du SWAT]**  \nLieutenant en chef – Directeur du SWAT  \n${T.c1n}`;
 // mise en forme simple : titres (#), listes (-), gras (**), italique (*), séparateur (---)
 function mdInline(t){
-  const out=[];const re=/\*\*(.+?)\*\*|\*(.+?)\*/g;let i=0,m;
-  while((m=re.exec(t))){if(m.index>i)out.push(t.slice(i,m.index));out.push(m[1]!=null?el("strong",{},m[1]):el("em",{},m[2]));i=re.lastIndex}
-  if(i<t.length)out.push(t.slice(i));return out;
+  const out=[],keep=[];
+  // un « \x » (x = symbole de mise en forme) est du texte tapé tel quel : on le protège pendant la mise en forme
+  const s=String(t).replace(/\\([\\*#>|\-\[\d:])/g,(m,c)=>{keep.push(c);return "\uE000"+(keep.length-1)+"\uE001"});
+  const back=x=>x.replace(/\uE000(\d+)\uE001/g,(m,i)=>keep[+i]);
+  const re=/\*\*(.+?)\*\*|\*(.+?)\*/g;let i=0,m;
+  while((m=re.exec(s))){if(m.index>i)out.push(back(s.slice(i,m.index)));out.push(m[1]!=null?el("strong",{},back(m[1])):el("em",{},back(m[2])));i=re.lastIndex}
+  if(i<s.length)out.push(back(s.slice(i)));return out;
 }
 /* ---------- cours écrits par les formateurs (fcours/{formation}) et masquage des cours PPA ---------- */
 // clé = identifiant de la formation, ou « ppa » / « ppal » pour les cours des tests PPA
@@ -4235,7 +4239,7 @@ function applyCoursHide(){
     if(ctl&&ctl.dataset.sig===sig)continue;
     if(ctl)ctl.remove();
     ctl=el("div",{class:"cours-ctl notice","data-sig":sig},coursHideBox(k,label),
-      editing?null:el("button",{type:"button",class:"small",onclick:()=>{coursEdit=k;renderShell()}},"Modifier le cours"),
+      editing?null:el("button",{type:"button",class:"small",onclick:()=>startCoursEdit(k)},"Modifier le cours"),
       text&&!editing?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Cours d'origine rétabli")},"Rétablir le cours d'origine"):null);
     box.prepend(ctl);
   }
@@ -4266,32 +4270,253 @@ function htmlToMd(html){
   [...d.body.childNodes].forEach(blk);
   return out.join("\n").replace(/^\n+/,"").replace(/\n{3,}/g,"\n\n");
 }
-// éditeur de cours (formations et cours PPA) : texte à gauche, aperçu à droite, boutons pour insérer cartes, tableaux, cases à cocher…
-function coursEditorPanel(k,title,prefill){
-  const ta=el("textarea",{id:"fc-cours-ta",rows:"16",maxlength:"30000",class:"cours-ta","aria-label":"Texte du cours"});
-  ta.value=coursDraft[k]!==undefined?coursDraft[k]:prefill;
-  const prev=el("div",{class:"cours-prev"},mdBlock(ta.value||"*Aperçu du cours*")),cnt=el("span",{class:"sup-line"},ta.value.length+" / 30000");
-  ta.addEventListener("input",()=>{coursDraft[k]=ta.value;prev.replaceChildren(mdBlock(ta.value||"*Aperçu du cours*"));cnt.textContent=ta.value.length+" / 30000"});
-  const ins=txt=>{ // insère le modèle à la position du curseur
-    const s=ta.selectionStart,e=ta.selectionEnd,v=ta.value,pre=s>0&&v[s-1]!=="\n"?"\n":"";
-    ta.value=v.slice(0,s)+pre+txt+v.slice(e);
-    const p=s+pre.length+txt.length;ta.focus();ta.setSelectionRange(p,p);
-    ta.dispatchEvent(new Event("input"));
+// éditeur de cours visuel (blocs) : cartes, titres, listes, cases à cocher, tableaux, avertissements. Aucun symbole à taper.
+// Le cours reste enregistré sous forme de texte mis en forme (compatible avec les cours déjà écrits) : le texte brut reste accessible.
+let veUid=0;
+const veId=()=>"v"+(++veUid);
+// coupe une ligne de tableau « | a | b | » en cases, en respectant « \| »
+function splitCells(l){
+  l=String(l).trim();const cs=[];let cur="";
+  for(let i=0;i<l.length;i++){
+    const c=l[i];
+    if(c==="\\"&&i+1<l.length){cur+=c+l[i+1];i++;continue}
+    if(c==="|"){cs.push(cur);cur="";continue}
+    cur+=c;
+  }
+  cs.push(cur);
+  if(cs.length&&cs[0].trim()==="")cs.shift();
+  if(cs.length&&cs[cs.length-1].trim()==="")cs.pop();
+  return cs.map(c=>c.trim());
+}
+// texte « gras / italique » du cours <-> HTML d'une zone de saisie
+function inlineToHtml(md){
+  const keep=[];
+  let s=String(md||"").replace(/\\([\\*#>|\-\[\d:])/g,(m,c)=>{keep.push(c);return "\uE000"+(keep.length-1)+"\uE001"});
+  s=s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  s=s.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>");
+  return s.replace(/\uE000(\d+)\uE001/g,(m,i)=>{const c=keep[+i];return c===">"?"&gt;":c});
+}
+function htmlToInline(node){
+  const wrap=(r,m)=>{const a=r.match(/^\s*/)[0],b=r.match(/\s*$/)[0],core=r.trim();return core?a+m+core+m+b:r};
+  const walk=n=>{
+    if(n.nodeType===3)return n.nodeValue.replace(/\u00a0/g," ").replace(/\u200b/g,"").replace(/\\/g,"\\\\").replace(/\*/g,"\\*");
+    if(n.nodeType!==1)return "";
+    const tg=n.tagName.toLowerCase();
+    if(tg==="br")return " ";
+    let r=[...n.childNodes].map(walk).join("");
+    const st=n.style||{};
+    if(tg==="div"||tg==="p")r=" "+r+" ";
+    if(tg==="b"||tg==="strong"||/^(bold|[6-9]00)$/.test(st.fontWeight||""))r=wrap(r,"**");
+    if(tg==="i"||tg==="em"||st.fontStyle==="italic")r=wrap(r,"*");
+    return r;
   };
-  const tools=el("div",{class:"cours-toolbar",role:"group","aria-label":"Insérer"},
-    [["▭ Carte","## Titre de la carte\nTexte de la carte.\n"],
-     ["▦ Tableau","| Colonne 1 | Colonne 2 |\n|---|---|\n| Case | Case |\n| Case | Case |\n"],
-     ["☐ Case à cocher","- [ ] Point à vérifier\n"],
-     ["1. Liste numérotée","1. Première étape\n2. Deuxième étape\n"],
-     ["⚠ Avertissement","> Attention : à ne jamais oublier.\n"]].map(([l,x])=>el("button",{type:"button",class:"small",onclick:()=>ins(x)},l)));
-  return el("section",{class:"panel cours-edit"},
+  return [...node.childNodes].map(walk).join("").replace(/\*\*\*\*/g,"").replace(/\s+/g," ").trim();
+}
+const plainToInline=s=>String(s).replace(/\\/g,"\\\\").replace(/\*/g,"\\*");
+// protège un début de ligne qui serait pris pour une mise en forme
+const escStart=s=>/^(#{1,4}\s|-\s|>|\d+[.)]\s|\||-{3,}\s*$|\[|:::)/.test(s)?"\\"+s:s;
+const escPipes=s=>{let o="";s=String(s);for(let i=0;i<s.length;i++){const c=s[i];if(c==="\\"&&i+1<s.length){o+=c+s[i+1];i++}else o+=c==="|"?"\\|":c}return o};
+// texte mis en forme -> blocs
+function mdToDoc(text){
+  const lines=String(text||"").replace(/\r/g,"").split("\n"),doc=[],isRow=l=>/^\s*\|.*\|\s*$/.test(l),rs=i=>lines[i].replace(/\s+$/,"");
+  let cur=doc,i=0;
+  while(i<lines.length){
+    const line=rs(i);
+    if(isRow(line)){
+      const rows=[];let head=false;
+      while(i<lines.length&&isRow(rs(i))){
+        const cs=splitCells(lines[i]);i++;
+        if(cs.length&&cs.every(c=>/^:?-{2,}:?$/.test(c))){if(rows.length===1)head=true;continue}
+        rows.push(cs);
+      }
+      const w=Math.max(1,...rows.map(r=>r.length));rows.forEach(r=>{while(r.length<w)r.push("")});
+      cur.push({id:veId(),t:"tb",head,r:rows.length?rows:[[""]]});continue;
+    }
+    const ol=line.match(/^\s*\d+[.)]\s+(.*)$/),ul=line.match(/^\s*-\s+(.*)$/);
+    if(ol){
+      const it=[];while(i<lines.length){const m=rs(i).match(/^\s*\d+[.)]\s+(.*)$/);if(!m)break;it.push({x:m[1]});i++}
+      cur.push({id:veId(),t:"ol",i:it});continue;
+    }
+    if(ul){
+      const ck=/^\[( |x|X)\]\s+(.*)$/,first=ck.test(ul[1]),it=[];
+      while(i<lines.length){const m=rs(i).match(/^\s*-\s+(.*)$/);if(!m)break;const c=ck.exec(m[1]);if(!!c!==first)break;it.push(first?{x:c[2],on:c[1]!==" "}:{x:m[1]});i++}
+      cur.push({id:veId(),t:first?"ck":"ul",i:it});continue;
+    }
+    i++;
+    if(!line.trim())continue;
+    if(/^:::\s*$/.test(line)){cur=doc;continue}
+    if(/^---+$/.test(line.trim())){cur.push({id:veId(),t:"hr"});continue}
+    const q=line.match(/^>\s?(.*)$/);if(q){cur.push({id:veId(),t:"warn",x:q[1]});continue}
+    const h=line.match(/^(#{1,4})\s+(.*)$/);
+    if(h){
+      const n=h[1].length;
+      if(n===2){const c={id:veId(),t:"card",x:h[2],c:[]};doc.push(c);cur=c.c}
+      else if(n===1){cur=doc;doc.push({id:veId(),t:"h",x:h[2]})}
+      else cur.push({id:veId(),t:"h3",x:h[2]});
+      continue;
+    }
+    cur.push({id:veId(),t:"p",x:line.trim()});
+  }
+  return doc;
+}
+// blocs -> texte mis en forme
+function docToMd(doc){
+  const blk=b=>{
+    const keep=a=>a.filter(it=>String(it.x||"").trim());
+    switch(b.t){
+      case "h":return b.x.trim()?"# "+b.x.trim():"";
+      case "h3":return b.x.trim()?"### "+b.x.trim():"";
+      case "p":return b.x.trim()?escStart(b.x.trim()):"";
+      case "warn":return b.x.trim()?"> "+b.x.trim():"";
+      case "hr":return "---";
+      case "ul":return keep(b.i).map(it=>"- "+(/^\[/.test(it.x.trim())?"\\":"")+it.x.trim()).join("\n");
+      case "ol":return keep(b.i).map((it,n)=>(n+1)+". "+it.x.trim()).join("\n");
+      case "ck":return keep(b.i).map(it=>"- ["+(it.on?"x":" ")+"] "+it.x.trim()).join("\n");
+      case "tb":{
+        if(b.r.every(r=>r.every(c=>!String(c).trim())))return "";
+        const w=b.r[0].length,row=r=>"| "+r.map(c=>escPipes(String(c).trim())).join(" | ")+" |";
+        return b.r.map((r,n)=>row(r)+(b.head&&n===0?"\n|"+Array(w).fill("---").join("|")+"|":"")).join("\n");
+      }
+      case "card":{const inner=b.c.map(blk).filter(Boolean).join("\n\n");return "## "+(b.x.trim()||"Carte")+(inner?"\n\n"+inner:"")}
+    }
+    return "";
+  };
+  const out=[];let afterCard=false;
+  for(const b of doc){
+    const s=blk(b);if(!s)continue;
+    if(afterCard&&b.t!=="card"&&b.t!=="h")out.push(":::");
+    out.push(s);afterCard=b.t==="card"?true:b.t==="h"?false:afterCard;
+  }
+  return out.join("\n\n");
+}
+const VE_LABEL={p:"Paragraphe",h:"Titre",h3:"Sous-titre",warn:"Avertissement",hr:"Séparateur",ul:"Liste à puces",ol:"Liste numérotée",ck:"Cases à cocher",tb:"Tableau",card:"Carte"};
+const VE_ADD=[["p","¶ Paragraphe"],["h","T Titre"],["h3","t Sous-titre"],["card","▭ Carte"],["ul","• Liste"],["ol","1. Liste numérotée"],["ck","☐ Cases à cocher"],["tb","▦ Tableau"],["warn","⚠ Avertissement"],["hr","— Séparateur"]];
+// zone de texte modifiable (gras / italique) : Entrée = suite, Retour arrière sur une zone vide = suppression
+function veField(x,o){
+  const d=el("div",{class:"ve-f"+(o.cls?" "+o.cls:""),contenteditable:"true",role:"textbox","data-ph":o.ph||"","data-fid":o.fid||"","aria-label":o.ph||"Texte"});
+  d.innerHTML=inlineToHtml(x);
+  const put=t=>{if(!document.execCommand||!document.execCommand("insertText",false,t)){const s=window.getSelection();if(s&&s.rangeCount){const r=s.getRangeAt(0);r.deleteContents();r.insertNode(document.createTextNode(t));r.collapse(false);d.dispatchEvent(new Event("input"))}}};
+  d.addEventListener("input",()=>{if(!d.textContent)d.innerHTML="";o.onInput(htmlToInline(d))});
+  d.addEventListener("keydown",e=>{
+    if(e.key==="Enter"&&!e.isComposing){e.preventDefault();if(o.onEnter)o.onEnter()}
+    else if(e.key==="Backspace"&&!d.textContent&&o.onBack){e.preventDefault();o.onBack()}
+  });
+  d.addEventListener("paste",e=>{
+    e.preventDefault();
+    const txt=((e.clipboardData||window.clipboardData).getData("text/plain")||"").replace(/\r/g,""),ls=txt.split("\n").map(s=>s.trim()).filter(Boolean);
+    if(ls.length>1&&o.onPasteLines){put(ls[0]);o.onPasteLines(ls.slice(1));return}
+    put(ls.join(" "));
+  });
+  return d;
+}
+function veBuild(initialMd,onChange){
+  let doc=mdToDoc(initialMd),armed=null,armedTimer=null,lastFid=null,hadFocus=false;
+  const root=el("div",{class:"ve"});
+  const changed=()=>onChange(docToMd(doc));
+  const caretEnd=n=>{try{const r=document.createRange();r.selectNodeContents(n);r.collapse(false);const s=window.getSelection();s.removeAllRanges();s.addRange(r)}catch(e){}};
+  const focusFid=fid=>{const n=fid&&root.querySelector('[data-fid="'+fid+'"]');if(n){n.focus();caretEnd(n)}};
+  const newBlock=t=>({id:veId(),t,...(t==="card"?{x:"",c:[{id:veId(),t:"p",x:""}]}:t==="ul"||t==="ol"?{i:[{x:""}]}:t==="ck"?{i:[{x:"",on:false}]}:t==="tb"?{head:true,r:[["",""],["",""],["",""]]}:t==="hr"?{}:{x:""})});
+  const firstFid=b=>b.t==="card"?b.id+".t":b.t==="tb"?b.id+".r0c0":b.t==="hr"?null:b.i?b.id+".0":b.id;
+  const isEmpty=b=>b.t==="hr"?false:b.t==="card"?!b.x.trim()&&b.c.every(isEmpty):b.t==="tb"?b.r.every(r=>r.every(c=>!String(c).trim())):b.i?b.i.every(i=>!String(i.x).trim()):!String(b.x||"").trim();
+  const mini=(label,aria,fn,off)=>el("button",{type:"button",class:"ve-mini","aria-label":aria,title:aria,disabled:!!off,onclick:fn},label);
+  const mv=(list,b,d)=>{const i=list.indexOf(b),j=i+d;if(j<0||j>=list.length)return;list.splice(i,1);list.splice(j,0,b);changed();draw(firstFid(b))};
+  const rm=(list,b)=>{
+    if(!isEmpty(b)&&armed!==b){armed=b;clearTimeout(armedTimer);armedTimer=setTimeout(()=>{armed=null;draw()},3000);draw();return}
+    armed=null;const i=list.indexOf(b);list.splice(i,1);changed();const p=list[i-1]||list[i];draw(p?firstFid(p):null);
+  };
+  const bar=(list,b)=>el("div",{class:"ve-bar"},el("span",{class:"ve-tag"},VE_LABEL[b.t]),el("span",{class:"grow"}),
+    mini("↑","Monter ce bloc",()=>mv(list,b,-1),list.indexOf(b)===0),mini("↓","Descendre ce bloc",()=>mv(list,b,1),list.indexOf(b)===list.length-1),
+    el("button",{type:"button",class:"ve-x"+(armed===b?" confirm":""),"aria-label":"Supprimer ce bloc",title:"Supprimer ce bloc",onclick:()=>rm(list,b)},armed===b?"Confirmer":"✕"));
+  const simple=(b,list,ph,cls)=>veField(b.x,{ph,fid:b.id,cls,onInput:v=>{b.x=v;changed()},
+    onEnter:()=>{const nb=newBlock("p");list.splice(list.indexOf(b)+1,0,nb);draw(nb.id)},
+    onBack:()=>{if(list.length>1){const i=list.indexOf(b);list.splice(i,1);changed();draw(firstFid(list[i-1]||list[0]))}},
+    onPasteLines:ls=>{const nbs=ls.map(x=>({id:veId(),t:"p",x:plainToInline(x)}));list.splice(list.indexOf(b)+1,0,...nbs);changed();draw(nbs[nbs.length-1].id)}});
+  const listBody=(b,list)=>{
+    const wrap=el("div",{class:"ve-list"});
+    b.i.forEach((it,n)=>{
+      const fid=b.id+"."+n;
+      const mark=b.t==="ck"?el("button",{type:"button",class:"ve-box","aria-label":"Case cochée ou non","aria-pressed":String(!!it.on),onclick:()=>{it.on=!it.on;changed();draw(fid)}},it.on?"☑":"☐"):el("span",{class:"ve-mark"},b.t==="ol"?(n+1)+".":"•");
+      wrap.append(el("div",{class:"ve-item"},mark,veField(it.x,{ph:b.t==="ck"?"Point à vérifier":"Élément de la liste",fid,
+        onInput:v=>{it.x=v;changed()},
+        onEnter:()=>{
+          if(!String(it.x).trim()&&n===b.i.length-1&&b.i.length>1){b.i.pop();const nb=newBlock("p");list.splice(list.indexOf(b)+1,0,nb);changed();draw(nb.id);return}
+          b.i.splice(n+1,0,{x:"",on:false});draw(b.id+"."+(n+1));
+        },
+        onBack:()=>{if(b.i.length>1){b.i.splice(n,1);changed();draw(b.id+"."+Math.max(0,n-1))}else rm(list,b)},
+        onPasteLines:ls=>{b.i.splice(n+1,0,...ls.map(x=>({x:plainToInline(x),on:false})));changed();draw(b.id+"."+(n+ls.length))}})));
+    });
+    return wrap;
+  };
+  const tableBody=(b)=>{
+    const cols=b.r[0].length,tbl=el("table",{class:"ve-table"});
+    b.r.forEach((row,ri)=>{
+      const tr=el("tr",{}),head=ri===0&&b.head;
+      row.forEach((cell,ci)=>tr.append(el(head?"th":"td",{},veField(cell,{ph:head?"Titre":"",fid:b.id+".r"+ri+"c"+ci,
+        onInput:v=>{b.r[ri][ci]=v;changed()},onEnter:()=>{if(b.r[ri+1])focusFid(b.id+".r"+(ri+1)+"c"+ci)}}))));
+      tbl.append(tr);
+    });
+    const btn=(l,fn,off)=>el("button",{type:"button",class:"small",disabled:!!off,onclick:fn},l);
+    return el("div",{},el("div",{class:"md-table ve-tw"},tbl),el("div",{class:"ve-tctl"},
+      btn("+ Ligne",()=>{b.r.push(Array(cols).fill(""));changed();draw(b.id+".r"+(b.r.length-1)+"c0")}),
+      btn("− Ligne",()=>{b.r.pop();changed();draw()},b.r.length<2),
+      btn("+ Colonne",()=>{b.r.forEach(r=>r.push(""));changed();draw(b.id+".r0c"+cols)}),
+      btn("− Colonne",()=>{b.r.forEach(r=>r.pop());changed();draw()},cols<2),
+      el("label",{class:"ve-opt"},el("input",{type:"checkbox",checked:!!b.head,onchange:e=>{b.head=e.target.checked;changed();draw()}}),"1re ligne = titres")));
+  };
+  const cardBody=b=>el("div",{class:"ve-card-body"},
+    veField(b.x,{ph:"Titre de la carte",fid:b.id+".t",cls:"ve-ctitle",onInput:v=>{b.x=v;changed()},onEnter:()=>{if(b.c[0])focusFid(firstFid(b.c[0]))}}),
+    blocksEl(b.c),addBar(b.c,true));
+  const body=(b,list)=>b.t==="p"?simple(b,list,"Écris ton texte ici…"):b.t==="h"?simple(b,list,"Titre","ve-h"):b.t==="h3"?simple(b,list,"Sous-titre","ve-h3"):
+    b.t==="warn"?simple(b,list,"Texte de l'avertissement","ve-warn"):b.t==="hr"?el("hr",{}):b.t==="tb"?tableBody(b):b.t==="card"?cardBody(b):listBody(b,list);
+  const blockEl=(b,list)=>el("div",{class:"ve-block ve-b-"+b.t+(armed===b?" armed":"")},bar(list,b),body(b,list));
+  const blocksEl=list=>el("div",{class:"ve-blocks"},list.map(b=>blockEl(b,list)));
+  const addBar=(list,inCard)=>el("div",{class:"ve-add",role:"group","aria-label":"Ajouter un bloc"},el("span",{class:"sup-line"},"Ajouter :"),
+    VE_ADD.filter(([t])=>!(inCard&&t==="card")).map(([t,l])=>el("button",{type:"button",class:"small",onclick:()=>{const nb=newBlock(t);list.push(nb);changed();draw(firstFid(nb))}},l)));
+  const toolbar=el("div",{class:"ve-toolbar",role:"toolbar","aria-label":"Mise en forme du texte"},
+    [["bold","G","ve-b","Gras (Ctrl+B)"],["italic","I","ve-i","Italique (Ctrl+I)"]].map(([c,l,k,tt])=>
+      el("button",{type:"button",class:"small ve-fmt "+k,title:tt,"aria-label":tt,onmousedown:e=>e.preventDefault(),onclick:()=>{if(document.execCommand)document.execCommand(c)}},l)),
+    el("span",{class:"sup-line"},"Sélectionne du texte puis G ou I."));
+  function draw(fid){root.replaceChildren(toolbar,blocksEl(doc),addBar(doc,false));focusFid(fid)}
+  root.addEventListener("focusin",e=>{const f=e.target.closest&&e.target.closest("[data-fid]");if(f){lastFid=f.dataset.fid;hadFocus=true}});
+  root.addEventListener("focusout",e=>{if(e.relatedTarget&&!root.contains(e.relatedTarget))hadFocus=false});
+  draw();
+  return{root,getMd:()=>docToMd(doc),setMd:md=>{doc=mdToDoc(md);draw()},refocus:()=>{if(hadFocus&&lastFid)requestAnimationFrame(()=>{if(!root.contains(document.activeElement))focusFid(lastFid)})}};
+}
+const coursEditors={};
+const startCoursEdit=k=>{delete coursEditors[k];delete coursDraft[k];coursEdit=k;renderShell()};
+const stopCoursEdit=k=>{delete coursEditors[k];delete coursDraft[k];coursEdit=null;renderShell()};
+// éditeur de cours (formations et cours PPA) : blocs visuels, aperçu, et texte brut pour les habitués
+function coursEditorPanel(k,title,prefill){
+  if(coursEditors[k]){coursEditors[k].ve.refocus();return coursEditors[k].panel}
+  let md=coursDraft[k]!==undefined?coursDraft[k]:prefill,tab="edit";
+  const cnt=el("span",{class:"sup-line"}),count=()=>{cnt.textContent=md.length+" / 30000"+(md.length>30000?" — trop long, raccourcis le cours":"")};
+  const ve=veBuild(md,v=>{md=v;coursDraft[k]=v;count()});
+  const raw=el("textarea",{class:"cours-ta",rows:"18","aria-label":"Texte brut du cours"});
+  raw.addEventListener("input",()=>{md=raw.value;coursDraft[k]=md;count()});
+  const prev=el("div",{class:"cours-prev"}),pane=el("div",{class:"ve-pane"});
+  const tabs=el("div",{class:"chips ve-tabs",role:"group","aria-label":"Mode d'affichage"});
+  const show=t=>{
+    if(tab==="raw"&&t==="edit")ve.setMd(raw.value);
+    if(t==="raw")raw.value=md;
+    tab=t;
+    if(t==="edit")pane.replaceChildren(ve.root);
+    else if(t==="preview"){prev.replaceChildren(mdBlock(md||"*Le cours est vide pour l'instant.*"));pane.replaceChildren(prev)}
+    else pane.replaceChildren(raw);
+    [...tabs.children].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===t)));
+  };
+  for(const [t,l] of [["edit","Éditeur"],["preview","Aperçu"],["raw","Texte brut"]])tabs.append(el("button",{type:"button",class:"chip","data-t":t,"aria-pressed":"false",onclick:()=>show(t)},l));
+  const panel=el("section",{class:"panel cours-edit"},
     el("h3",{},"✏️ "+title),
-    el("p",{class:"sup-line"},"Les boutons insèrent un modèle à l'endroit du curseur. Avec au moins deux « ## Titre », chaque « ## » devient une carte, comme dans les anciens cours. Autres formes : « # Titre », « - » pour une liste, **gras**, *italique*, « --- » pour une séparation."),
-    tools,
-    el("div",{class:"cours-cols"},ta,prev),
+    el("p",{class:"sup-line"},"Utilise les boutons « Ajouter » pour insérer une carte, une liste, des cases à cocher, un tableau… Rien à taper : le texte brut n'est là que pour les habitués."),
+    tabs,pane,
     el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),
-      el("button",{type:"button",onclick:()=>{coursEdit=null;delete coursDraft[k];renderShell()}},"Annuler"),
-      el("button",{type:"button",class:"primary",onclick:async()=>{await saveCours(k,{text:ta.value},"Cours enregistré");coursEdit=null;delete coursDraft[k];renderShell()}},"Enregistrer le cours")));
+      el("button",{type:"button",onclick:()=>stopCoursEdit(k)},"Annuler"),
+      el("button",{type:"button",class:"primary",onclick:async()=>{
+        if(md.length>30000){toast("Le cours dépasse 30 000 caractères : raccourcis-le avant d'enregistrer.");return}
+        await saveCours(k,{text:md},"Cours enregistré");stopCoursEdit(k);
+      }},"Enregistrer le cours")));
+  coursEditors[k]={panel,ve};count();show("edit");
+  return panel;
 }
 // cours d'une formation : lu par les inscrits, écrit par les formateurs (et le Lead / Co-Lead)
 function formationCoursPanel(fd){
@@ -4300,27 +4525,26 @@ function formationCoursPanel(fd){
   if(!edit&&(!text||c.hidden))return null;
   if(coursEdit===k)return coursEditorPanel(k,"Cours de la formation "+fd.label,c.text||dflt);
   if(!text)return el("section",{class:"panel cours-empty"},el("b",{},"📘 Cours de la formation"),el("span",{class:"sup-line"}," Aucun cours écrit pour l'instant."),
-    el("button",{type:"button",class:"primary small",onclick:()=>{coursEdit=k;renderShell()}},"Écrire le cours"));
+    el("button",{type:"button",class:"primary small",onclick:()=>startCoursEdit(k)},"Écrire le cours"));
   return el("details",{class:"panel manual-panel"},
     el("summary",{},el("b",{},"📘 Cours de la formation "+fd.label),el("span",{class:"sup-line"},(c.updatedBy?" — mis à jour par "+c.updatedBy+" le "+fmtDateTime(c.updatedAt):"")+(c.hidden?" · masqué aux agents":""))),
-    edit?el("div",{class:"acc-row cours-tools"},el("button",{type:"button",class:"small",onclick:()=>{coursEdit=k;renderShell()}},"Modifier le cours"),coursHideBox(k,"Le cours"),
+    edit?el("div",{class:"acc-row cours-tools"},el("button",{type:"button",class:"small",onclick:()=>startCoursEdit(k)},"Modifier le cours"),coursHideBox(k,"Le cours"),
       c.text&&dflt?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Texte d'origine rétabli")},"Rétablir le texte d'origine"):null):null,
     mdBlock(text));
 }
 
-// texte mis en forme -> page. Avec au moins deux « ## Titre », chaque « ## » devient une carte (comme les anciens cours).
+// texte mis en forme -> page. Dès qu'il y a un « ## Titre », chaque « ## » devient une carte (comme les anciens cours) ; « ::: » ferme une carte.
 // Tableaux : « | a | b | » ; cases à cocher : « - [ ] » ; avertissement : « > » ; listes numérotées : « 1. »
 function mdBlock(text,opts={}){
   text=String(text||"");
-  const cards=opts.cards!==undefined?!!opts.cards:(text.match(/^##\s/gm)||[]).length>=2;
+  const cards=opts.cards!==undefined?!!opts.cards:/^##\s/m.test(text);
   const root=el("div",{class:cards?"cours":"manual"});
   let cur=root,list=null,listTag="",tbl=null,tbody=null,lastRow=null;
-  const cells=l=>l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(c=>c.trim());
   for(const raw of text.split("\n")){
     const line=raw.replace(/\s+$/,"");
     if(/^\s*\|.*\|\s*$/.test(line)){
       list=null;listTag="";
-      const cs=cells(line);
+      const cs=splitCells(line);
       if(!tbl){tbody=el("tbody",{});tbl=el("table",{class:"bulk-table"},tbody);cur.append(el("div",{class:"md-table"},tbl))}
       if(cs.every(c=>/^:?-{2,}:?$/.test(c))){if(lastRow)[...lastRow.children].forEach(td=>{const th=el("th",{});th.append(...td.childNodes);td.replaceWith(th)});continue}
       lastRow=el("tr",{},cs.map(c=>el("td",{},mdInline(c))));tbody.append(lastRow);continue;
@@ -4336,6 +4560,7 @@ function mdBlock(text,opts={}){
     }
     list=null;listTag="";
     if(!line.trim())continue;
+    if(/^:::\s*$/.test(line)){cur=root;continue}
     if(/^---+$/.test(line.trim())){cur.append(el("hr",{}));continue}
     const q=line.match(/^>\s?(.*)$/);if(q){cur.append(el("p",{class:"cours-warn"},mdInline(q[1])));continue}
     const h=line.match(/^(#{1,4})\s+(.*)$/);

@@ -1540,3 +1540,37 @@ html.bcso .tabs{background:var(--bg)}
 .md-title{margin:0 0 4px}
 li.md-check{list-style:none;margin-left:-1.1rem}
 .md-box{margin-right:8px;font-size:1.05em}
+
+/* éditeur visuel de cours */
+.ve{display:flex;flex-direction:column;gap:10px}
+.ve-toolbar{position:sticky;top:8px;z-index:3;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:12px;background:rgba(15,22,40,.94);border:1px solid rgba(255,255,255,.12);width:max-content;max-width:100%}
+.ve-fmt{min-width:34px}.ve-fmt.ve-b{font-weight:800}.ve-fmt.ve-i{font-style:italic}
+.ve-block{border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:8px 10px 10px;background:rgba(255,255,255,.03)}
+.ve-block .ve-block{background:rgba(255,255,255,.04)}
+.ve-block.ve-b-card{border-color:rgba(224,180,74,.4)}
+.ve-block.armed{border-color:rgba(255,110,110,.65)}
+.ve-blocks{display:flex;flex-direction:column;gap:10px}
+.ve-bar{display:flex;align-items:center;gap:6px;margin-bottom:6px;opacity:.55}
+.ve-block:hover>.ve-bar,.ve-block:focus-within>.ve-bar{opacity:1}
+.ve-tag{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.ve-mini,.ve-x{border:0;background:rgba(255,255,255,.08);color:inherit;border-radius:8px;min-width:30px;min-height:28px;cursor:pointer}
+.ve-mini:disabled{opacity:.3;cursor:default}
+.ve-x.confirm{background:rgba(255,90,90,.4);padding:0 10px}
+.ve-f{min-height:1.5em;padding:6px 8px;border-radius:8px;outline:none;line-height:1.5;border:1px solid transparent;overflow-wrap:anywhere}
+.ve-f:focus{border-color:rgba(224,180,74,.55);background:rgba(255,255,255,.04)}
+.ve-f:empty::before{content:attr(data-ph);color:rgba(255,255,255,.35);pointer-events:none}
+.ve-h{font-size:1.25rem;font-weight:800}.ve-h3{font-size:1.05rem;font-weight:700}
+.ve-warn{border-left:3px solid #ff6b6b;background:rgba(255,80,80,.08)}
+.ve-ctitle{font-size:1.1rem;font-weight:800}
+.ve-card-body{display:flex;flex-direction:column;gap:8px}
+.ve-item{display:flex;align-items:flex-start;gap:6px}.ve-item .ve-f{flex:1}
+.ve-mark{min-width:24px;text-align:center;padding-top:7px}
+.ve-box{border:0;background:none;color:inherit;font-size:1.2rem;cursor:pointer;padding:3px 2px;min-width:24px}
+.ve-table{border-collapse:collapse;width:100%}
+.ve-table td,.ve-table th{border:1px solid rgba(255,255,255,.12);padding:2px;vertical-align:top;min-width:90px}
+.ve-table th{background:rgba(224,180,74,.08)}
+.ve-tw{overflow-x:auto}
+.ve-tctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.ve-opt{display:inline-flex;gap:6px;align-items:center}
+.ve-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:4px}
+.ve-tabs{margin:8px 0}
