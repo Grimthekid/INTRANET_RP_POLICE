@@ -4223,24 +4223,25 @@ function applyCoursHide(){
     const chip=document.querySelector(tabs+' .chip[data-t="cours"]'),box=$(cid);if(!chip||!box)continue;
     const hid=coursHidden(k);chip.hidden=hid;
     if(hid&&!box.hidden)set()("hist");
-    const c=coursOf(k),text=(c.text||"").trim(),canE=canEditCours(k),editing=coursEdit===k&&canE;
+    const c=coursOf(k),own=typeof c.text==="string"&&c.text!=="",text=(c.text||"").trim(),canE=canEditCours(k),editing=coursEdit===k&&canE; // own : un texte a été enregistré (même vidé) ; sinon cours d'origine
     let body=box.querySelector(":scope > .cours-body");
     if(!body){body=el("div",{class:"cours-body"});box.append(body)}
-    const bsig=JSON.stringify([text,editing]);
+    const bsig=JSON.stringify([own,text,editing]);
     if(body.dataset.sig!==bsig){
       body.dataset.sig=bsig;
       if(editing)body.replaceChildren(coursEditorPanel(k,ttl[k],c.text||htmlToMd(def[k]())));
+      else if(own&&!text)body.replaceChildren(el("div",{class:"cours"},el("section",{class:"panel"},el("p",{class:"sup-line"},"Aucun cours pour l'instant."))));
       else if(text){const m=mdBlock(text);body.replaceChildren(m.classList.contains("cours")?m:el("div",{class:"cours"},el("section",{class:"panel"},m)))}
       else body.innerHTML=def[k]();
     }
     let ctl=box.querySelector(":scope > .cours-ctl");
     if(!canE){if(ctl)ctl.remove();continue}
-    const sig=JSON.stringify([c.hidden===true,!!text,editing]);
+    const sig=JSON.stringify([c.hidden===true,own,editing]);
     if(ctl&&ctl.dataset.sig===sig)continue;
     if(ctl)ctl.remove();
     ctl=el("div",{class:"cours-ctl notice","data-sig":sig},coursHideBox(k,label),
       editing?null:el("button",{type:"button",class:"small",onclick:()=>startCoursEdit(k)},"Modifier le cours"),
-      text&&!editing?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Cours d'origine rétabli")},"Rétablir le cours d'origine"):null);
+      own&&!editing?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Cours d'origine rétabli")},"Rétablir le cours d'origine"):null);
     box.prepend(ctl);
   }
 }
@@ -4513,7 +4514,7 @@ function coursEditorPanel(k,title,prefill){
       el("button",{type:"button",onclick:()=>stopCoursEdit(k)},"Annuler"),
       el("button",{type:"button",class:"primary",onclick:async()=>{
         if(md.length>30000){toast("Le cours dépasse 30 000 caractères : raccourcis-le avant d'enregistrer.");return}
-        await saveCours(k,{text:md},"Cours enregistré");stopCoursEdit(k);
+        await saveCours(k,{text:md.trim()?md:" "},md.trim()?"Cours enregistré":"Cours vidé");stopCoursEdit(k);
       }},"Enregistrer le cours")));
   coursEditors[k]={panel,ve};count();show("edit");
   return panel;
@@ -4521,15 +4522,16 @@ function coursEditorPanel(k,title,prefill){
 // cours d'une formation : lu par les inscrits, écrit par les formateurs (et le Lead / Co-Lead)
 function formationCoursPanel(fd){
   if(!fd||!me)return null;
-  const k=fd.id,c=coursOf(k),edit=canEditCours(k),dflt=defaultCours(k),text=(c.text||"").trim()||dflt.trim();
+  const k=fd.id,c=coursOf(k),edit=canEditCours(k),dflt=defaultCours(k),own=typeof c.text==="string"&&c.text!=="",text=own?c.text.trim():dflt.trim();
   if(!edit&&(!text||c.hidden))return null;
   if(coursEdit===k)return coursEditorPanel(k,"Cours de la formation "+fd.label,c.text||dflt);
   if(!text)return el("section",{class:"panel cours-empty"},el("b",{},"📘 Cours de la formation"),el("span",{class:"sup-line"}," Aucun cours écrit pour l'instant."),
-    el("button",{type:"button",class:"primary small",onclick:()=>startCoursEdit(k)},"Écrire le cours"));
+    el("button",{type:"button",class:"primary small",onclick:()=>startCoursEdit(k)},"Écrire le cours"),
+    own&&dflt?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Texte d'origine rétabli")},"Rétablir le texte d'origine"):null);
   return el("details",{class:"panel manual-panel"},
     el("summary",{},el("b",{},"📘 Cours de la formation "+fd.label),el("span",{class:"sup-line"},(c.updatedBy?" — mis à jour par "+c.updatedBy+" le "+fmtDateTime(c.updatedAt):"")+(c.hidden?" · masqué aux agents":""))),
     edit?el("div",{class:"acc-row cours-tools"},el("button",{type:"button",class:"small",onclick:()=>startCoursEdit(k)},"Modifier le cours"),coursHideBox(k,"Le cours"),
-      c.text&&dflt?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Texte d'origine rétabli")},"Rétablir le texte d'origine"):null):null,
+      own&&dflt?el("button",{type:"button",class:"small",onclick:()=>saveCours(k,{text:""},"Texte d'origine rétabli")},"Rétablir le texte d'origine"):null):null,
     mdBlock(text));
 }
 
