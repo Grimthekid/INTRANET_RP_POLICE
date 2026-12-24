@@ -187,8 +187,9 @@ const GRADES=[
   {id:"capitaine",label:"Capitaine",chev:3,next:"Commandant"},
   {id:"commandant",label:"Commandant",chev:3,next:null},
 ];
-if(BCSO){const L=["Deputy Trainee","Deputy I","Deputy II","Deputy III","Senior Deputy","Sergeant","Master Sergeant","Lieutenant","Captain","Undersheriff","Sheriff"];
-  GRADES.forEach((g,i)=>{g.label=L[i];g.next=L[i+1]||null})}
+const G_NAMES2=["Deputy Trainee","Deputy I","Deputy II","Deputy III","Senior Deputy","Sergeant","Master Sergeant","Lieutenant","Captain","Undersheriff","Sheriff"];
+const G_DEF={lspd:GRADES.map(g=>g.label),bcso:G_NAMES2}; // noms d'origine des grades de chaque service
+if(BCSO)GRADES.forEach((g,i)=>{g.label=G_NAMES2[i];g.next=G_NAMES2[i+1]||null})
 const STATUS=[{id:"promu",label:"Montée en grade"},{id:"valide",label:"Validé"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
 const PERMS=[
   {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions, les formations et les blâmes"},
@@ -630,8 +631,7 @@ $("#pw-form").addEventListener("submit",async ev=>{
 });
 
 /* ---------- registre ---------- */
-GRADES.forEach(g=>$("#na-grade").append(el("option",{value:g.id},g.label)));
-GRADES.forEach(g=>$("#na-grade2").append(el("option",{value:g.id},g.label)));
+buildGradeSelects();
 function chev(n){const s=el("span",{class:"chev","aria-hidden":"true"});for(let i=0;i<Math.max(n,0);i++)s.append(el("i"));return s}
 // tri alphabétique par nom de famille (dernier mot du nom), puis par prénom
 const lastName=n=>{const w=String(n||"").trim().split(/\s+/);return w.length>1?w[w.length-1]:w[0]||""};
@@ -1094,7 +1094,7 @@ async function fStatus(a,f,sid){
 const F_ROLES={lead:"Lead",colead:"Co-lead",opa:"Opérationnel A",opb:"Opérationnel B"};
 // grades propres à une unité (dans l'ordre hiérarchique) ; les autres formations n'ont que Lead et Co-lead
 const isSwat=f=>{const x=FORMATIONS.find(y=>y.id===f);return!!x&&/\bswat\b/.test(normName(x.label))};
-const fRoleList=f=>isSwat(f)?[["lead","Lead"],["colead","Co-Lead"],["opa","Opérationnel A"],["opb","Opérationnel B"]]:[["lead","Lead"],["colead","Co-lead"]];
+const fRoleList=f=>isSwat(f)?[["lead",F_ROLES.lead],["colead",F_ROLES.colead],["opa",F_ROLES.opa],["opb",F_ROLES.opb]]:[["lead",F_ROLES.lead],["colead",F_ROLES.colead]];
 const fRoleName=(f,r)=>(fRoleList(f).find(x=>x[0]===r)||[r,F_ROLES[r]||""])[1];
 const fRoleRank=(a,f)=>{const r=fRoleOf(a,f);const i=fRoleList(f).findIndex(x=>x[0]===r);return i<0?99:i};
 const fRoleOf=(a,f)=>{const r=((a&&a.formations||{})[f]||{}).role;return fRoleList(f).some(x=>x[0]===r)?r:null};
@@ -5621,7 +5621,7 @@ function renderChangelog(){
 }
 
 /* ---------- administration ---------- */
-PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
+buildPermChecks();
 function agentOptions(sel,current){
   const sorted=[...agents].sort((a,b)=>String(a.name).localeCompare(b.name));
   sel.replaceChildren(el("option",{value:""},"— Aucune fiche —"),...agentOpts(sorted,null));
@@ -5726,6 +5726,153 @@ function renderFAdmin(){
         el("button",{type:"button",class:"x"+(fWipeArmed?" confirm":""),disabled:fWiping,onclick:wipeFormations},fWiping?"Suppression en cours…":fWipeArmed?"Confirmer : tout supprimer (définitif)":"Supprimer toutes les formations…"))));
   });
 }
+/* ---------- Noms modifiables (grades, permissions, statuts, unités…) et rôles prêts à l'emploi ---------- */
+// Les identifiants ne changent jamais (les règles de sécurité et les données s'en servent) : seuls les noms affichés sont modifiables.
+// Réglages enregistrés dans Firestore config/labels : {items:[{g:{lspd:{…},bcso:{…}},p:{id:{l,d}},s:{…},fs:{…},fr:{…},u:{…},ec:{…},w:[…]}]}
+let LAB0=null;
+const labClean=(s,n)=>typeof s==="string"&&s.trim()?s.trim().slice(0,n||80):"";
+const labSnap=()=>({grades:GRADES.map(g=>g.label),perms:PERMS.map(p=>({l:p.label,d:p.desc})),status:STATUS.map(s=>s.label),fstatus:FSTATUS.map(s=>s.label),
+  froles:{...F_ROLES},patrol:PATROL.map(u=>u.label),spec:SPEC.map(u=>u.label),eqcats:EQ_CATS.map(c=>c[1]),weapons:[...CIV_WEAPONS]});
+const labObj=()=>{const o=cfg.labels&&cfg.labels[0];return o&&typeof o==="object"?o:{}};
+const rolesList=()=>(cfg.roles||[]).filter(r=>r&&r.id&&r.name&&Array.isArray(r.perms));
+function applyLabels(){
+  if(!LAB0)LAB0=labSnap();
+  const o=labObj(),g=(o.g&&o.g[BCSO?"bcso":"lspd"])||{},p=o.p||{},s=o.s||{},fs=o.fs||{},fr=o.fr||{},u=o.u||{},ec=o.ec||{};
+  GRADES.forEach((x,i)=>{x.label=labClean(g[x.id],40)||LAB0.grades[i]});
+  GRADES.forEach((x,i)=>{x.next=GRADES[i+1]?GRADES[i+1].label:null});
+  PERMS.forEach((x,i)=>{const q=p[x.id]||{};x.label=labClean(q.l,40)||LAB0.perms[i].l;x.desc=labClean(q.d,300)||LAB0.perms[i].d});
+  STATUS.forEach((x,i)=>{x.label=labClean(s[x.id],40)||LAB0.status[i]});
+  FSTATUS.forEach((x,i)=>{x.label=labClean(fs[x.id],40)||LAB0.fstatus[i]});
+  for(const k of Object.keys(LAB0.froles))F_ROLES[k]=labClean(fr[k],40)||LAB0.froles[k];
+  PATROL.forEach((x,i)=>{x.label=labClean(u[x.id],30)||LAB0.patrol[i]});
+  SPEC.forEach((x,i)=>{x.label=labClean(u[x.id],30)||LAB0.spec[i]});
+  EQ_CATS.forEach((x,i)=>{x[1]=labClean(ec[x[0]],30)||LAB0.eqcats[i]});
+  const w=Array.isArray(o.w)?[...new Set(o.w.map(x=>labClean(x,40)).filter(Boolean))]:[];
+  CIV_WEAPONS.splice(0,CIV_WEAPONS.length,...(w.length?w:LAB0.weapons));
+  buildGradeSelects();buildPermChecks();fillRoleSelects();
+}
+function buildGradeSelects(){
+  for(const id of ["#na-grade","#na-grade2"]){
+    const s=$(id);if(!s)continue;const v=s.value;
+    s.replaceChildren(...GRADES.map(g=>el("option",{value:g.id},g.label)));
+    if(v&&GRADES.some(g=>g.id===v))s.value=v;
+  }
+}
+function buildPermChecks(){
+  const box=$("#na-perms");if(!box)return;
+  const on={};PERMS.forEach(p=>{const c=$("#na-p-"+p.id);if(c)on[p.id]=c.checked});
+  if(!$("#na-role")){
+    const rs=el("select",{id:"na-role","aria-label":"Rôle prêt à l'emploi"});
+    rs.addEventListener("change",()=>{const r=rolesList().find(x=>x.id===rs.value);if(r)PERMS.forEach(p=>{const c=$("#na-p-"+p.id);if(c&&!c.disabled)c.checked=r.perms.includes(p.id)});rs.value=""});
+    box.before(el("div",{class:"field",id:"na-role-box",hidden:true},el("label",{for:"na-role"},"Rôle prêt à l'emploi (facultatif)"),rs));
+  }
+  box.replaceChildren(...PERMS.map(p=>el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
+  PERMS.forEach(p=>{const c=$("#na-p-"+p.id);if(c&&on[p.id])c.checked=true});
+}
+function fillRoleSelects(){
+  const rs=rolesList(),box=$("#na-role-box"),sel=$("#na-role");
+  if(box&&sel){box.hidden=!rs.length;sel.replaceChildren(el("option",{value:""},"— Aucun : je coche moi-même —"),...rs.map(r=>el("option",{value:r.id},r.name)))}
+}
+// ----- éditeur : onglet Administration › Noms et rôles -----
+const lbUI={};let lbLoaded=false; // lbLoaded : le formulaire garde ce qui est en cours de saisie quand on ajoute ou retire une ligne
+function lbLoad(){
+  const o=JSON.parse(JSON.stringify(labObj()));
+  lbUI.g={lspd:{...(o.g&&o.g.lspd)},bcso:{...(o.g&&o.g.bcso)}};lbUI.p={};
+  for(const k of Object.keys(o.p||{}))lbUI.p[k]={...o.p[k]};
+  for(const k of ["s","fs","fr","u","ec"])lbUI[k]={...o[k]};
+  lbUI.w=Array.isArray(o.w)&&o.w.length?[...o.w]:[...LAB0.weapons];
+}
+const lbIn=(obj,key,ph,max)=>{const i=el("input",{type:"text",maxlength:String(max||40),placeholder:ph,"aria-label":ph});i.value=obj[key]||"";i.addEventListener("input",()=>{obj[key]=i.value});return i};
+const lbRow=(label,...fields)=>el("div",{class:"lb-row n"+fields.length},el("span",{class:"lb-lbl"},label),...fields);
+const lbPanel=(title,note,...rows)=>el("section",{class:"panel"},el("h3",{},title),note?el("p",{class:"sup-line",style:"margin:-4px 0 10px"},note):null,...rows);
+function lbRedraw(){const b=$("#noms-admin");if(b){b.dataset.sig="";renderNomsAdmin()}}
+function renderNomsAdmin(){
+  const box=$("#noms-admin");if(!box||box.dataset.sig)return;box.dataset.sig="1";
+  if(!LAB0)LAB0=labSnap();
+  if(!lbLoaded){lbLoad();lbLoaded=true}
+  box.replaceChildren();
+  const heads=(...h)=>el("div",{class:"lb-row lb-head n2"},el("span",{class:"lb-lbl"}),...h.map(x=>el("b",{},x)));
+  box.append(
+    el("p",{class:"bulk-txt"},"Change ici les noms affichés. Un champ vide reprend le nom d'origine (affiché en grisé dans le champ). Les droits, les données et les règles de sécurité ne changent pas : seuls les noms changent."),
+    lbPanel("Grades","Les grades gardent leur ordre hiérarchique. Chaque service a ses propres noms.",heads("Service 1 ("+T.c1+")","Service 2 ("+T.c2+")"),
+      ...GRADES.map((g,i)=>lbRow("Grade "+(i+1),lbIn(lbUI.g.lspd,g.id,G_DEF.lspd[i]),lbIn(lbUI.g.bcso,g.id,G_DEF.bcso[i])))),
+    lbPanel("Permissions","Nom court et explication affichés dans l'administration et sur les comptes.",
+      ...PERMS.map((p,i)=>{lbUI.p[p.id]=lbUI.p[p.id]||{};return lbRow(LAB0.perms[i].l,lbIn(lbUI.p[p.id],"l",LAB0.perms[i].l,40),lbIn(lbUI.p[p.id],"d",LAB0.perms[i].d,300))})),
+    lbPanel("Statuts",null,
+      ...STATUS.map((s,i)=>lbRow("Statut d'un agent",lbIn(lbUI.s,s.id,LAB0.status[i]))),
+      ...FSTATUS.map((s,i)=>lbRow("Statut en formation",lbIn(lbUI.fs,s.id,LAB0.fstatus[i]))),
+      ...Object.keys(LAB0.froles).map(k=>lbRow("Rôle dans une formation",lbIn(lbUI.fr,k,LAB0.froles[k])))),
+    lbPanel("Dispatch","Noms des patrouilles et des unités spécialisées (leur taille et leur fonctionnement ne changent pas).",
+      ...PATROL.map((u,i)=>lbRow("Patrouille",lbIn(lbUI.u,u.id,LAB0.patrol[i],30))),
+      ...SPEC.map((u,i)=>lbRow("Unité spécialisée",lbIn(lbUI.u,u.id,LAB0.spec[i],30)))),
+    lbPanel("Équipement","Mets le pluriel : « Tenues », « Armes »…",
+      ...EQ_CATS.map((c,i)=>lbRow("Catégorie",lbIn(lbUI.ec,c[0],LAB0.eqcats[i],30)))),
+    lbPanel("Armes des civils","Liste proposée à l'enregistrement d'une arme. Les armes déjà enregistrées gardent leur ancien nom.",
+      ...lbUI.w.map((w,i)=>{const f=lbIn(lbUI.w,i,"Nom de l'arme",40);return el("div",{class:"lb-row lb-weapon"},el("span",{class:"lb-lbl"},"Arme "+(i+1)),f,
+        el("button",{type:"button",class:"ve-x","aria-label":"Retirer cette arme",disabled:lbUI.w.length<2,onclick:()=>{lbUI.w.splice(i,1);lbRedraw()}},"✕"))}),
+      el("div",{class:"acc-row"},el("button",{type:"button",class:"small",disabled:lbUI.w.length>=40,onclick:()=>{lbUI.w.push("");lbRedraw()}},"+ Ajouter une arme"),
+        el("button",{type:"button",class:"small",onclick:()=>{lbUI.w=[...LAB0.weapons];lbRedraw()}},"Liste d'origine"))),
+    el("div",{class:"acc-row"},
+      el("button",{type:"button",class:"primary",onclick:saveLabels},"Enregistrer les noms"),
+      el("button",{type:"button",class:"x",onclick:resetLabels},"Tout remettre à l'origine"),
+      el("span",{class:"sup-line"},"Les changements s'affichent tout de suite, sans recharger la page.")));
+}
+function resetLabels(){
+  lbUI.g={lspd:{},bcso:{}};lbUI.p={};for(const k of ["s","fs","fr","u","ec"])lbUI[k]={};lbUI.w=[...LAB0.weapons];
+  lbLoaded=true;lbRedraw();
+  toast("Noms d'origine remis dans le formulaire : clique sur Enregistrer pour confirmer.");
+}
+async function saveLabels(){
+  if(!perm("admin")||!me)return;
+  const clean=(o,n)=>{const r={};for(const[k,v]of Object.entries(o||{})){const x=labClean(v,n);if(x)r[k]=x}return r};
+  const o={},g1=clean(lbUI.g.lspd,40),g2=clean(lbUI.g.bcso,40);
+  if(Object.keys(g1).length||Object.keys(g2).length)o.g={...(Object.keys(g1).length?{lspd:g1}:{}),...(Object.keys(g2).length?{bcso:g2}:{})};
+  const p={};for(const[k,v]of Object.entries(lbUI.p)){const l=labClean(v.l,40),d=labClean(v.d,300);if(l||d)p[k]={...(l?{l}:{}),...(d?{d}:{})}}
+  if(Object.keys(p).length)o.p=p;
+  for(const k of ["s","fs","fr","ec"]){const c=clean(lbUI[k],40);if(Object.keys(c).length)o[k]=c}
+  const u=clean(lbUI.u,30);if(Object.keys(u).length)o.u=u;
+  const w=[...new Set(lbUI.w.map(x=>labClean(x,40)).filter(Boolean))];
+  if(w.length&&JSON.stringify(w)!==JSON.stringify(LAB0.weapons))o.w=w;
+  try{
+    await db.doc("config/labels").set({items:Object.keys(o).length?[o]:[]});
+    toast("Noms enregistrés");audit("Noms du site modifiés","");
+  }catch(e){fail(e)}
+}
+// ----- rôles prêts à l'emploi -----
+const rlUI={list:null};
+const ROLE_MODELS=[{name:"Formateur",perms:["formateur","ppa","rookie","viewAll"]},{name:"Superviseur",perms:["viewAll","edit","org","dispatch"]},{name:"Dispatcheur",perms:["dispatch","viewAll"]}];
+function rlRedraw(){const b=$("#roles-admin");if(b){b.dataset.sig="";renderRolesAdmin()}}
+function renderRolesAdmin(){
+  const box=$("#roles-admin");if(!box||box.dataset.sig)return;box.dataset.sig="1";
+  if(!rlUI.list)rlUI.list=rolesList().map(r=>({id:r.id,name:r.name,perms:[...r.perms]}));
+  box.replaceChildren();
+  const cards=rlUI.list.map((r,n)=>{
+    const nm=el("input",{type:"text",maxlength:"40",placeholder:"Nom du rôle","aria-label":"Nom du rôle"});nm.value=r.name;nm.addEventListener("input",()=>{r.name=nm.value});
+    return el("div",{class:"panel rl-card"},
+      el("div",{class:"acc-row"},nm,el("span",{class:"grow"}),el("button",{type:"button",class:"ve-x","aria-label":"Supprimer ce rôle",onclick:()=>{rlUI.list.splice(n,1);rlRedraw()}},"✕")),
+      el("div",{class:"toggles",role:"group","aria-label":"Permissions du rôle"},PERMS.map(p=>{
+        const cb=el("input",{type:"checkbox",id:"rl-"+n+"-"+p.id});cb.checked=r.perms.includes(p.id);
+        cb.addEventListener("change",()=>{r.perms=cb.checked?[...r.perms,p.id]:r.perms.filter(x=>x!==p.id)});
+        return el("label",{class:"toggle",for:cb.id,title:p.desc},cb,p.label)})));
+  });
+  box.append(
+    el("p",{class:"bulk-txt"},"Un rôle regroupe plusieurs permissions : en créant ou en modifiant un compte, un clic sur le rôle coche tout d'un coup. Les permissions réservées au propriétaire ne sont jamais données par un rôle à quelqu'un d'autre qu'un propriétaire."),
+    ...cards,
+    el("div",{class:"acc-row"},
+      el("button",{type:"button",class:"small",disabled:rlUI.list.length>=20,onclick:()=>{rlUI.list.push({id:"r"+Date.now().toString(36),name:"",perms:[]});rlRedraw()}},"+ Ajouter un rôle"),
+      el("button",{type:"button",class:"small",onclick:()=>{for(const m of ROLE_MODELS)if(rlUI.list.length<20&&!rlUI.list.some(r=>r.name===m.name))rlUI.list.push({id:"r"+Date.now().toString(36)+rlUI.list.length,name:m.name,perms:[...m.perms]});rlRedraw()}},"Ajouter les rôles proposés"),
+      el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:saveRoles},"Enregistrer les rôles")));
+}
+async function saveRoles(){
+  if(!perm("admin")||!me)return;
+  const list=rlUI.list.map(r=>({id:String(r.id).slice(0,24),name:labClean(r.name,40),perms:r.perms.filter(id=>PERMS.some(p=>p.id===id))})).filter(r=>r.name);
+  if(list.length>20){toast("20 rôles au maximum.");return}
+  try{
+    await db.doc("config/roles").set({items:list});
+    rlUI.list=list.map(r=>({...r,perms:[...r.perms]}));rlRedraw();
+    toast("Rôles enregistrés");audit("Rôles prêts à l'emploi modifiés",list.map(r=>r.name).join(", ")||"aucun");
+  }catch(e){fail(e)}
+}
 /* ---------- Administration › Identité du site ---------- */
 const siteUI={};
 async function loadSite(){
@@ -5817,8 +5964,9 @@ function renderAdmin(){
   if(!perm("admin"))return;
   document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admTab)));
   $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";$("#adm-save").hidden=admTab!=="save";
-  $("#adm-outils").hidden=admTab!=="outils";$("#adm-maj").hidden=admTab!=="maj";$("#adm-site").hidden=admTab!=="site";
+  $("#adm-outils").hidden=admTab!=="outils";$("#adm-maj").hidden=admTab!=="maj";$("#adm-site").hidden=admTab!=="site";$("#adm-noms").hidden=admTab!=="noms";
   if(admTab==="site"){renderSiteAdmin();return}
+  if(admTab==="noms"){renderNomsAdmin();renderRolesAdmin();return}
   if(admTab==="outils"){renderTools();return}
   if(admTab==="maj"){renderChangelog();return}
   if(admTab==="save"){$("#save-info").textContent=plural(agents.length,"agent")+" · "+plural(entries.length,"remarque")+" · "+plural(ppas.length,"PPA")+" · "+plural(accounts.length,"compte");renderImport();return}
@@ -5892,6 +6040,16 @@ function accCard(a){
     const co=el("input",{type:"checkbox",id:"acc-co-"+a.id});co.checked=!!a.coowner;
     co.addEventListener("change",()=>saveAcc(a.id,{coowner:co.checked},co.checked?(a.name||a.id)+" est maintenant copropriétaire":(a.name||a.id)+" n'est plus copropriétaire"));
     tg.append(el("label",{class:"toggle owner-toggle"+(a.coowner?" on":""),for:co.id,title:"Donne les mêmes droits que le propriétaire. Seul toi peux le donner ou le retirer."},co,"Copropriétaire"));
+  }
+  if(rolesList().length&&!ownerAcc&&!selfLock){
+    const rs=el("select",{id:"acc-role-"+a.id,"aria-label":"Appliquer un rôle prêt à l'emploi"},el("option",{value:""},"— Appliquer un rôle prêt à l'emploi —"),...rolesList().map(r=>el("option",{value:r.id},r.name)));
+    rs.addEventListener("change",()=>{
+      const r=rolesList().find(x=>x.id===rs.value);if(!r)return;
+      const np={...(a.perms||{})};
+      PERMS.forEach(p=>{if((p.ownerOnly&&!isOwner)||(self&&p.id==="admin"))return;np[p.id]=r.perms.includes(p.id)});
+      rs.value="";saveAcc(a.id,{perms:np},"Rôle « "+r.name+" » appliqué");
+    });
+    c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Rôle"),rs));
   }
   c.append(tg);
   if(canSeePw()){
@@ -6303,6 +6461,7 @@ function startListeners(){
     flash=null;bcsoOn=false;
     s.docs.forEach(d=>{const x=d.data()||{};if(d.id==="bcso")bcsoOn=x.on===true;if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="flash"&&x.active===true&&typeof x.text==="string"&&x.text.trim())flash=x;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     applyCfgB();
+    applyLabels();
     FORMATIONS=buildFormations();
     refreshExams();renderShell();
   },e=>console.error(e)));
