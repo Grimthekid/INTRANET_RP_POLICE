@@ -8,7 +8,7 @@ service cloud.firestore {
 
     // ---------- identité ----------
     function signedIn() { return request.auth != null; }
-    function isMainOwner() { return signedIn() && request.auth.uid == "REMPLACER_PAR_L_UID_DU_PROPRIETAIRE"; }
+    function isMainOwner() { return signedIn() && request.auth.uid == "qOHFaSM1BNgGm1nkFWYhVhl88Mq1"; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function myLogin() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.login; }
     function myAccountExists() { return exists(/databases/$(database)/documents/accounts/$(myLogin())); }
@@ -57,10 +57,17 @@ service cloud.firestore {
       let s3 = s2 == null || s2 == s1 ? null : supOfId(s2);
       return active() && mine != null && agentId != mine && (s1 == mine || s2 == mine || s3 == mine);
     }
-    function gi(g) {
-      return {'rookie': 0, 'officier1': 1, 'officier2': 2, 'officier3': 3, 'slo': 4, 'sergent': 5,
-              'sergentchef': 6, 'lieutenant': 7, 'lieutenantchef': 8, 'capitaine': 9, 'commandant': 10}.get(g, -1);
+    // grades du corps 1 : rangs enregistrés par l'administration (config/grades), sinon les 11 grades d'origine
+    function gradesCfg() {
+      return exists(/databases/$(database)/documents/config/grades)
+        ? get(/databases/$(database)/documents/config/grades).data : {'top': 10};
     }
+    function gi(g) {
+      return gradesCfg().get('lspd', {'rookie': 0, 'officier1': 1, 'officier2': 2, 'officier3': 3, 'slo': 4, 'sergent': 5,
+              'sergentchef': 6, 'lieutenant': 7, 'lieutenantchef': 8, 'capitaine': 9, 'commandant': 10}).get(g, -1);
+    }
+    function gradeTop() { return gradesCfg().get('top', 10); }
+    function gradeEm() { return gradesCfg().get('em', 7); }
     function myGradeIdx() {
       return myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent()))
         ? gi(get(/databases/$(database)/documents/agents/$(myAgent())).data.grade) : -1;
@@ -75,10 +82,10 @@ service cloud.firestore {
     function okDate(d) { return d.get('joinedAt', null) == null || (d.joinedAt is string && d.joinedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
     // promotion d'un grade par un supérieur (vérifiée seulement si le grade change vraiment)
     function promotes(id) {
+      let from = gi(resource.data.get('grade', ''));
+      let to = gi(request.resource.data.get('grade', ''));
       return changed().hasAny(['grade']) && changed().hasOnly(['grade', 'status', 'lastPromotion']) &&
-        active() && id != myAgent() &&
-        gi(request.resource.data.get('grade', '')) == gi(resource.data.get('grade', '')) + 1 &&
-        myGradeIdx() > gi(request.resource.data.get('grade', ''));
+        active() && id != myAgent() && from >= 0 && to == from + 1 && myGradeIdx() > to;
     }
 
     // ---------- lien uid -> identifiant ----------
@@ -514,7 +521,7 @@ service cloud.firestore {
     // ---------- comptes supprimés à retirer de Firebase Authentication (traité par GitHub Actions) ----------
     match /authDeletions/{uid} {
       allow read, update, delete: if false;
-      allow create: if can('admin') && uid != "REMPLACER_PAR_L_UID_DU_PROPRIETAIRE" &&
+      allow create: if can('admin') && uid != "qOHFaSM1BNgGm1nkFWYhVhl88Mq1" &&
         request.resource.data.keys().hasOnly(['uid', 'login', 'reason', 'by', 'at']) &&
         request.resource.data.uid == uid && str(request.resource.data.login, 40) &&
         str(request.resource.data.reason, 60) && str(request.resource.data.by, 60) && request.resource.data.at is number;
@@ -542,7 +549,7 @@ service cloud.firestore {
     }
 
     // ---------- état-major : demandes officielles et signalements (auteur + état-major seulement) ----------
-    function emStaff() { return can('admin') || myGradeIdx() >= 7; }
+    function emStaff() { return can('admin') || myGradeIdx() >= gradeEm(); }
     function emReplyOk(d, old) {
       return d.replies is list && d.replies.size() == old.replies.size() + 1 && d.replies.size() <= 200 &&
         d.replies[old.replies.size()].keys().hasOnly(['by', 'byName', 'text', 'at', 'staff']) &&
@@ -573,10 +580,10 @@ service cloud.firestore {
       allow delete: if lspdSide() && (can('admin') || (active() && resource.data.by == myLogin() && resource.data.replies.size() == 0));
     }
 
-    // ---------- PPA non réglementaires : propriétaire, copropriétaires et commandant seulement ----------
+    // ---------- PPA non réglementaires : propriétaire, copropriétaires et grade le plus haut seulement ----------
     match /ppaflags/{agentId} {
-      allow read, delete: if lspdSide() && (isOwner() || (active() && myGradeIdx() == 10));
-      allow create, update: if lspdSide() && ((isOwner() || (active() && myGradeIdx() == 10)) &&
+      allow read, delete: if lspdSide() && (isOwner() || (active() && myGradeIdx() == gradeTop()));
+      allow create, update: if lspdSide() && ((isOwner() || (active() && myGradeIdx() == gradeTop())) &&
         request.resource.data.keys().hasOnly(['name', 'prev', 'at', 'by']) &&
         str(request.resource.data.name, 60) && request.resource.data.at is number && str(request.resource.data.by, 60) &&
         (request.resource.data.get('prev', null) == null || str(request.resource.data.prev, 20)));
@@ -646,8 +653,8 @@ service cloud.firestore {
       allow read: if active() || isOwner();
       // l'interrupteur du corps 2 se lit sans être connecté (le choix du site est grisé quand il est désactivé)
       allow get: if id in ['bcso', 'site'];
-      allow create, update: if can('admin') && (id in ['exam-ppa', 'defcon', 'equipment'] ||
-          (lspdSide() && id in ['formations', 'exam-rookie', 'formation-req', 'fchat', 'bulletins', 'fcollab'])) &&
+      allow create, update: if can('admin') && (id in ['exam-ppa', 'exam-ppal', 'exam-base-ppa', 'exam-base-ppal', 'defcon', 'equipment', 'labels', 'roles'] ||
+          (lspdSide() && id in ['formations', 'exam-rookie', 'exam-base-rookie', 'formation-req', 'fchat', 'bulletins', 'fcollab'])) &&
         request.resource.data.keys().hasOnly(['items', 'current', 'until']) &&
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
@@ -656,6 +663,16 @@ service cloud.firestore {
       allow create, update: if id == 'dispatch' && lspdSide() && can('dispatch') &&
         request.resource.data.keys().hasOnly(['items']) && request.resource.data.items is list &&
         request.resource.data.items.size() <= 4 && request.resource.data.items.hasOnly(['notango', 'noxray']);
+      // grades : échelle commune, un nom par service, et les rangs que ces règles utilisent (voir gi)
+      allow create, update: if id == 'grades' && can('admin') &&
+        request.resource.data.keys().hasOnly(['items', 'lspd', 'bcso', 'top', 'em', 'set']) &&
+        request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
+        request.resource.data.lspd is map && request.resource.data.lspd.size() >= 2 &&
+        request.resource.data.lspd.get('rookie', -1) == 0 &&
+        request.resource.data.bcso is map && request.resource.data.bcso.size() >= 2 &&
+        request.resource.data.top == request.resource.data.lspd.size() - 1 &&
+        request.resource.data.em is int && request.resource.data.em >= 1 && request.resource.data.em <= request.resource.data.top &&
+        request.resource.data.set is map;
       // identité du site (titre, noms, logos) : lisible sans connexion (page de connexion), modifiable par les administrateurs
       allow create, update: if id == 'site' && can('admin') &&
         request.resource.data.keys().hasOnly(['titre', 'academie', 'c1', 'c1n', 'c1logo', 'c2', 'c2n', 'c2logo', 'at', 'by']) &&

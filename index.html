@@ -30,7 +30,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/site.css?v=20261222a">
+<link rel="stylesheet" href="css/site.css?v=20261226a">
 </head>
 <body>
 
@@ -192,18 +192,11 @@
 
   <!-- Administration -->
   <main id="v-admin" class="view wrap" hidden>
-    <div class="view-head">
-      <div><p class="eyebrow">Accès restreint</p><h2>Panel administration</h2><p class="lede">Crée les identifiants, relie chaque compte à sa fiche agent et choisis ce que chacun peut faire.</p></div>
-    </div>
-    <div class="filters adm-tabs" id="adm-tabs" role="group" aria-label="Partie de l'administration">
-      <button class="chip" type="button" data-t="comptes" aria-pressed="true">Comptes et accès</button>
-      <button class="chip" type="button" data-t="contenu" aria-pressed="false">Questions et formations</button>
-      <button class="chip" type="button" data-t="site" aria-pressed="false">Identité du site</button>
-      <button class="chip" type="button" data-t="noms" aria-pressed="false">Noms et rôles</button>
-      <button class="chip" type="button" data-t="save" aria-pressed="false">Sauvegarde</button>
-      <button class="chip" type="button" data-t="outils" aria-pressed="false">Outils et contrôles</button>
-      <button class="chip" type="button" data-t="maj" aria-pressed="false">Mises à jour</button>
-    </div>
+    <div class="adm">
+    <nav class="adm-nav" id="adm-nav" aria-label="Sections de l'administration"></nav>
+    <div class="adm-main">
+    <select class="adm-sel" id="adm-sel" aria-label="Section de l'administration"></select>
+    <header class="adm-head"><h2 id="adm-title">Comptes</h2><p id="adm-desc"></p></header>
     <div id="adm-save" hidden>
       <section class="panel save-box">
         <h3>Télécharger une sauvegarde</h3>
@@ -221,19 +214,25 @@
     </div>
     <div id="adm-outils" class="tools" hidden></div>
     <div id="adm-maj" hidden></div>
-    <div id="adm-noms" hidden>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">Noms</span>Noms affichés sur le site</h2><div id="noms-admin"></div></section>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">Rôles</span>Rôles prêts à l'emploi</h2><div id="roles-admin"></div></section>
+    <div id="adm-grades" hidden><div id="grades-admin"></div></div>
+    <div id="adm-noms" hidden><div id="noms-admin"></div></div>
+    <div id="adm-roles" hidden><div id="roles-admin"></div></div>
+    <div id="adm-site" hidden><div id="site-admin"></div></div>
+    <div id="adm-formations" hidden><div id="f-admin"></div></div>
+    <div id="adm-examens" hidden>
+      <div class="filters" id="adm-ex-tabs" role="group" aria-label="Examen à modifier">
+        <button class="chip" type="button" data-t="ppa" aria-pressed="true">Test PPA</button>
+        <button class="chip" type="button" data-t="ppal" aria-pressed="false">PPA armes lourdes</button>
+        <button class="chip" type="button" data-t="rookie" aria-pressed="false">Entretien Rookie</button>
+      </div>
+      <div id="ppa-qadmin"></div><div id="ppal-qadmin" hidden></div><div id="rookie-qadmin" hidden></div>
     </div>
-    <div id="adm-site" hidden>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">Identité</span>Identité du site</h2><div id="site-admin"></div></section>
-    </div>
-    <div id="adm-contenu" hidden>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">Formations</span>Formations et modules</h2><div id="f-admin"></div></section>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">Test PPA</span>Questions du Test PPA</h2><div id="ppa-qadmin"></div></section>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">PPA armes lourdes</span>Questions du test PPA armes lourdes</h2><div id="ppal-qadmin"></div></section>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">DEFCON</span>Textes des niveaux DEFCON</h2><div id="def-admin" class="defcon-edits"></div></section>
-      <section class="adm-sec"><h2 class="section-title"><span class="stag">Entretien Rookie</span>Questions de l'entretien Rookie</h2><div id="rookie-qadmin"></div></section>
+    <div id="adm-defcon" hidden><div id="def-admin" class="defcon-edits"></div></div>
+    <div id="adm-journal" hidden>
+      <section class="panel" id="audit-box">
+        <div class="toolbar"><input type="search" id="audit-q" placeholder="Rechercher une personne ou une action…" aria-label="Rechercher dans le journal"><span class="sup-line" id="audit-count"></span></div>
+        <div id="audit-list"></div>
+      </section>
     </div>
     <div id="adm-comptes">
     <section class="panel bulk" id="bulk-box" hidden>
@@ -246,37 +245,30 @@
         <div class="acc-row" style="margin-top:10px"><button type="button" id="bulk-copy">Copier la liste</button></div>
       </div>
     </section>
-    <details class="panel audit-box" id="audit-box" hidden>
-      <summary><b>Journal de sécurité</b><span class="sup-line" id="audit-count"></span></summary>
-      <p class="bulk-txt">Les actions sensibles sont enregistrées ici : connexions, comptes créés ou supprimés, permissions modifiées, mots de passe réinitialisés, blâmes, suppressions. Personne ne peut modifier ni effacer ces lignes, sauf le propriétaire principal. Seuls le propriétaire et les copropriétaires voient ce journal.</p>
-      <div class="toolbar" style="margin-bottom:10px"><input type="search" id="audit-q" placeholder="Rechercher une personne ou une action…" aria-label="Rechercher dans le journal"></div>
-      <div id="audit-list"></div>
-    </details>
     <div class="notice" id="import-box" hidden>
       Le registre est vide. Tu peux importer les agents et les critères de l'ancienne version du site.
       <button type="button" id="import-btn" style="margin-left:8px">Importer l'ancien registre</button>
     </div>
-    <div class="admin-layout">
-      <form class="panel" id="new-acc">
-        <h3>Nouveau compte</h3>
-        <div style="display:flex;flex-direction:column;gap:12px">
-          <div class="field"><label for="na-id">Identifiant</label><input id="na-id" required maxlength="32" autocapitalize="none" spellcheck="false" placeholder="ex. j.scott"></div>
-          <div class="field"><label for="na-dn">Nom affiché</label><input id="na-dn" required maxlength="60" placeholder="ex. Jean Martin"></div>
-          <div class="field"><label for="na-pw">Mot de passe provisoire</label><input id="na-pw" required minlength="6" maxlength="64" autocomplete="new-password"></div>
-          <div class="field"><label for="na-agent">Fiche agent</label><select id="na-agent"></select></div>
-          <div class="field"><label for="na-grade2">Grade</label><select id="na-grade2"></select></div>
-          <div class="field"><span class="lbl">Permissions</span><div class="perm-list" id="na-perms"></div></div>
-          <button class="primary" type="submit" id="na-btn">Créer le compte</button>
-          <p class="form-err" id="na-err" role="alert"></p>
-        </div>
-      </form>
-      <section>
-        <div class="toolbar" style="margin-bottom:12px">
-          <input type="search" id="acc-q" placeholder="Rechercher un compte…" aria-label="Rechercher un compte">
-        </div>
-        <div class="accs" id="acc-list"></div>
-        <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Si quelqu'un a oublié son mot de passe, utilise « Réinitialiser le mot de passe » sur sa carte : il reçoit un nouveau mot de passe provisoire et devra le changer à sa prochaine connexion. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
-      </section>
+    <div class="toolbar adm-tools">
+      <input type="search" id="acc-q" placeholder="Rechercher un compte…" aria-label="Rechercher un compte">
+      <span class="sup-line" id="acc-count"></span>
+      <button type="button" class="primary" id="acc-new" aria-expanded="false" aria-controls="new-acc">+ Nouveau compte</button>
+    </div>
+    <form class="panel" id="new-acc" hidden>
+      <h3>Nouveau compte</h3>
+      <div class="na-grid">
+        <div class="field"><label for="na-id">Identifiant</label><input id="na-id" required maxlength="32" autocapitalize="none" spellcheck="false" placeholder="ex. j.scott"></div>
+        <div class="field"><label for="na-dn">Nom affiché</label><input id="na-dn" required maxlength="60" placeholder="ex. Jean Martin"></div>
+        <div class="field"><label for="na-pw">Mot de passe provisoire</label><input id="na-pw" required minlength="6" maxlength="64" autocomplete="new-password"></div>
+        <div class="field"><label for="na-agent">Fiche agent</label><select id="na-agent"></select></div>
+        <div class="field"><label for="na-grade2">Grade</label><select id="na-grade2"></select></div>
+        <div class="field wide"><span class="lbl">Permissions</span><div class="perm-list" id="na-perms"></div></div>
+      </div>
+      <div class="acc-row"><p class="form-err grow" id="na-err" role="alert"></p><button class="primary" type="submit" id="na-btn">Créer le compte</button></div>
+    </form>
+    <div class="accs" id="acc-list"></div>
+    <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Si quelqu'un a oublié son mot de passe, utilise « Réinitialiser le mot de passe » sur sa carte : il reçoit un nouveau mot de passe provisoire et devra le changer à sa prochaine connexion. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
+    </div>
     </div>
     </div>
   </main>
@@ -317,6 +309,6 @@ if(window.top!==window.self&&!okFrame){document.documentElement.style.display="n
 })();
 </script>
 
-<script type="module" src="js/app.js?v=20261222a"></script>
+<script type="module" src="js/app.js?v=20261226a"></script>
 </body>
 </html>

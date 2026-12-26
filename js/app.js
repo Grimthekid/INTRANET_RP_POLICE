@@ -188,7 +188,57 @@ const GRADES=[
   {id:"commandant",label:"Commandant",chev:3,next:null},
 ];
 const G_NAMES2=["Deputy Trainee","Deputy I","Deputy II","Deputy III","Senior Deputy","Sergeant","Master Sergeant","Lieutenant","Captain","Undersheriff","Sheriff"];
-const G_DEF={lspd:GRADES.map(g=>g.label),bcso:G_NAMES2}; // noms d'origine des grades de chaque service
+/* Grades libres : une seule échelle (du plus bas au plus haut), avec un nom par service.
+   Nom vide pour un service = ce grade n'existe pas dans ce service. Enregistré dans Firestore config/grades :
+   {items:[{id,a:"nom service 1",b:"nom service 2"}], lspd:{id:rang}, bcso:{id:rang}, top, em, set:{lspd:{em,sup},bcso:{em,sup}}}
+   Les règles de sécurité lisent « lspd », « top » et « em » : toujours enregistrer avec gradesPayload(). */
+const G_BASE=GRADES.map((g,i)=>({id:g.id,a:g.label,b:G_NAMES2[i]})); // grades d'origine
+const G_SIDE=BCSO?"b":"a",G_SITE=BCSO?"bcso":"lspd";
+const G_SEUILS={em:"lieutenant",sup:"sergent"}; // seuils d'origine : état-major, superviseurs
+const G_MAX=40;
+let gradesDoc=null,G_ROWS=G_BASE.map(x=>({...x}));
+const gTxt=v=>typeof v==="string"?v.trim().slice(0,40):"";
+function normGrades(items){
+  const seen=new Set(),out=[];
+  for(const x of Array.isArray(items)?items:[]){
+    if(!x||typeof x.id!=="string"||!/^[a-z0-9]{2,24}$/.test(x.id)||seen.has(x.id))continue;
+    seen.add(x.id);out.push({id:x.id,a:gTxt(x.a),b:gTxt(x.b)});
+  }
+  // le premier grade (recrue) sert à l'entretien et au dispatch : toujours présent, toujours en bas
+  const i=out.findIndex(x=>x.id==="rookie"),rk=i>=0?out.splice(i,1)[0]:{id:"rookie",a:"",b:""};
+  rk.a=rk.a||G_BASE[0].a;rk.b=rk.b||G_BASE[0].b;
+  return [rk,...out].slice(0,60);
+}
+function gradeRows(){
+  if(gradesDoc&&Array.isArray(gradesDoc.items)&&gradesDoc.items.length)return normGrades(gradesDoc.items);
+  // pas encore de grades enregistrés : grades d'origine, avec les noms déjà changés dans « Noms affichés »
+  const g=labObj().g||{},n1=g.lspd||{},n2=g.bcso||{};
+  return G_BASE.map(x=>({id:x.id,a:gTxt(n1[x.id])||x.a,b:gTxt(n2[x.id])||x.b}));
+}
+const gActive=(rows,side)=>rows.filter(x=>x[side]).map(x=>x.id);
+// un réglage peut citer un grade absent d'un service : on prend le premier grade utilisé au-dessus (jamais en dessous, pour ne pas élargir un droit)
+function gResIn(rows,side,id){
+  const act=new Set(gActive(rows,side));
+  for(let i=rows.findIndex(x=>x.id===id);i>=0&&i<rows.length;i++)if(act.has(rows[i].id))return rows[i].id;
+  return [...act].at(-1);
+}
+const gRes=id=>gResIn(G_ROWS,G_SIDE,id);
+const gSeuils=()=>{const x=(gradesDoc&&gradesDoc.set)||{};return{lspd:{...G_SEUILS,...x.lspd},bcso:{...G_SEUILS,...x.bcso}}};
+const emMinId=()=>gRes(gSeuils()[G_SITE].em);
+const emMin=()=>Math.max(1,gIdx(emMinId()));
+const supMin=()=>Math.max(1,gIdx(gRes(gSeuils()[G_SITE].sup)));
+const topGrade=()=>GRADES[GRADES.length-1];
+function gradesPayload(rows,set){
+  rows=normGrades(rows);
+  const rang=side=>Object.fromEntries(gActive(rows,side).map((id,i)=>[id,i])),lspd=rang("a");
+  return{items:rows,lspd,bcso:rang("b"),top:Object.keys(lspd).length-1,em:Math.max(1,lspd[gResIn(rows,"a",set.lspd.em)]||0),
+    set:{lspd:{em:set.lspd.em,sup:set.lspd.sup},bcso:{em:set.bcso.em,sup:set.bcso.sup}}};
+}
+function applyGrades(){
+  G_ROWS=gradeRows();
+  const act=G_ROWS.filter(x=>x[G_SIDE]);
+  GRADES.splice(0,GRADES.length,...act.map((x,i)=>({id:x.id,label:x[G_SIDE],chev:Math.min(i,3),next:act[i+1]?act[i+1][G_SIDE]:null})));
+}
 if(BCSO)GRADES.forEach((g,i)=>{g.label=G_NAMES2[i];g.next=G_NAMES2[i+1]||null})
 const STATUS=[{id:"promu",label:"Montée en grade"},{id:"valide",label:"Validé"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
 const PERMS=[
@@ -206,7 +256,7 @@ const PERMS=[
 ];
 // rôles à part : jamais donnés automatiquement par « Panel administration »
 const STRICT=new Set(PERMS.filter(p=>p.strict).map(p=>p.id));
-const gradeLabel=id=>(GRADES.find(g=>g.id===id)||{label:id}).label;
+const gradeLabel=id=>{const g=GRADES.find(x=>x.id===id);if(g)return g.label;const o=G_ROWS.find(x=>x.id===id);return o&&(o.a||o.b)||id||"Sans grade"};
 let authUser=null,isOwner=false,isMainOwner=false;
 // propriétaire principal (UID ci-dessus) ou copropriétaire (coché par le propriétaire principal)
 const isOwnerAcc=a=>!!a&&(a.uid===OWNER_UID||a.coowner===true);
@@ -658,6 +708,11 @@ function renderRegistre(){
       list.forEach(a=>grid.append(preview(a)));
       sec.append(grid);board.append(sec);
     }
+    const lost=agents.filter(a=>gIdx(a.grade)<0&&(!q||String(a.name).toLowerCase().includes(q)||String(a.matricule||"").toLowerCase().includes(q))).sort(byLastName);
+    if(lost.length&&loaded.cfg)board.append(el("section",{class:"grade g-full"},
+      el("div",{class:"grade-head"},el("h2",{},"Grade à corriger"),el("span",{class:"count"},plural(lost.length,"agent"))),
+      el("p",{class:"sup-line"},"Le grade de ces agents n'existe plus dans ce service. Un administrateur doit en choisir un autre depuis leur fiche."),
+      el("div",{class:"grid"},lost.map(preview))));
   });
 }
 // liste de critères (grade ou module de formation)
@@ -701,7 +756,7 @@ function isNewcomer(a){
   return false;
 }
 // Rookie et Officier I sans superviseur : signalés en rouge
-const needsSup=a=>(a.grade==="rookie"||a.grade==="officier1")&&!(a.supervisor&&a.supervisor!==a.id&&agents.some(x=>x.id===a.supervisor));
+const needsSup=a=>[0,1].includes(gIdx(a.grade))&&!(a.supervisor&&a.supervisor!==a.id&&agents.some(x=>x.id===a.supervisor));
 const newBadge=()=>el("span",{class:"new-badge",title:"Arrivé il y a moins de 24 h"},"Nouvel arrivant");
 function preview(a,f){
   const stO=STATUS.find(x=>x.id===a.status);
@@ -870,7 +925,7 @@ function agentDetail(a,ctx,f){
 
   // gestion
   if(full){
-    const sel=perm("admin")?el("select",{id:"g-"+ctx+a.id,"aria-label":"Corriger le grade de "+a.name,onchange:ev=>changeGrade(a,ev.target.value)},GRADES.map(gg=>{const o=el("option",{value:gg.id},gg.label);if(gg.id===a.grade)o.selected=true;return o})):null;
+    const sel=perm("admin")?el("select",{id:"g-"+ctx+a.id,"aria-label":"Corriger le grade de "+a.name,onchange:ev=>changeGrade(a,ev.target.value)},gIdx(a.grade)<0?el("option",{value:"",disabled:true,selected:true},"— À choisir —"):null,GRADES.map(gg=>{const o=el("option",{value:gg.id},gg.label);if(gg.id===a.grade)o.selected=true;return o})):null;
     const oth=agents.filter(x=>x.id!==a.id).sort((x,y)=>String(x.name).localeCompare(y.name));
     const sup=el("select",{id:"sv-"+ctx+a.id,"aria-label":"Officier superviseur de "+a.name,onchange:ev=>setSupervisor(a,ev.target.value)},
       el("option",{value:""},"— Aucun —"),agentOpts(oth,a.supervisor));
@@ -1188,11 +1243,11 @@ async function delFormation(id){
 /* ---------- demandes de formation ---------- */
 let requests=[];
 const FREQ_CLOSED="none";
-// grade minimum pour demander une formation (Administration › Questions et formations) ; par défaut : tout le monde
+// grade minimum pour demander une formation (Administration › Formations) ; par défaut : tout le monde
 const fReqItem=f=>(cfg["formation-req"]||[]).find(r=>r&&r.f===f)||null;
 // fermée : interrupteur « closed » (garde le grade minimum pour la réouverture) ou ancien réglage « Personne »
 const fClosed=f=>{const x=fReqItem(f);return!!x&&(x.closed===true||x.min===FREQ_CLOSED)};
-const fMin=f=>{const x=fReqItem(f);return x&&x.min&&x.min!==FREQ_CLOSED&&gIdx(x.min)>=0?x.min:"rookie"};
+const fMin=f=>{const x=fReqItem(f);return x&&x.min&&x.min!==FREQ_CLOSED?gRes(x.min):"rookie"};
 const fMinLabel=f=>fClosed(f)?"Demandes fermées":"À partir de "+gradeLabel(fMin(f));
 const canRequestF=(a,f)=>!fClosed(f)&&gIdx(a.grade)>=Math.max(gIdx(fMin(f)),0);
 const pendingReq=(aid,f)=>requests.find(r=>r.agentId===aid&&r.formation===f&&r.status==="pending");
@@ -1320,7 +1375,7 @@ function renderFormations(){
     if(can){const rp=requestsPanel();if(rp)root.append(rp);if(canFormation())root.append(fReqPanel())}
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les formateurs, les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation."},false));
-    if(canFormation())root.append(el("p",{class:"sup-line",style:"margin:-6px 0 16px"},"Pour créer une formation ou modifier ses modules : Administration › Questions et formations."));
+    if(canFormation())root.append(el("p",{class:"sup-line",style:"margin:-6px 0 16px"},"Pour créer une formation ou modifier ses modules : Administration › Formations."));
     if(can){
       const notIn=agents.filter(a=>!(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
       const sa=el("select",{id:"fe-agent","aria-label":"Agent à inscrire"},el("option",{value:""},"— Choisir un agent —"),agentOpts(notIn,null));
@@ -2555,7 +2610,7 @@ function renderDefcon(){
     root.append(list);
   });
 }
-// éditeur des textes (Administration › Questions et formations)
+// éditeur des textes (Administration › DEFCON)
 function renderDefAdmin(){
   const box=$("#def-admin");if(!box)return;
   const sig=JSON.stringify(cfg.defcon||[]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
@@ -2591,7 +2646,7 @@ const EQ_NONE="none";
 let eqGrade=null,eqDef=null,eqNew={cat:"arme",name:"",note:""},eqDelArmed=null,eqQ="",eqEdit=null;
 const eqItems=()=>(cfg.equipment||[]).filter(x=>x&&x.id&&x.name);
 const eqLevel=()=>defconActive()||5; // sans DEFCON annoncé : règles de la situation normale (DEFCON 5)
-const eqMin=(it,l)=>{const m=(it.min||{})[l];return m==null?"rookie":m};
+const eqMin=(it,l)=>{const m=(it.min||{})[l];return m==null?"rookie":m===EQ_NONE?m:gRes(m)};
 const eqAllowed=(it,g,l)=>{const m=eqMin(it,l);return m!==EQ_NONE&&gIdx(g)>=Math.max(gIdx(m),0)};
 const eqFor=(g,l)=>eqItems().filter(it=>eqAllowed(it,g,l));
 const eqWhy=(it,l)=>{const m=eqMin(it,l);return m===EQ_NONE?"interdit en DEFCON "+l:"à partir de "+gradeLabel(m)};
@@ -2667,7 +2722,7 @@ function eqAgentBlock(a,compact){
 function renderEquip(){
   const root=$("#v-equipement"),can=perm("admin"),items=eqItems(),l=eqLevel(),act=defconActive();
   const myA=me.agentId?agents.find(x=>x.id===me.agentId):null;
-  if(!eqGrade)eqGrade=myA?myA.grade:"rookie";
+  if(!eqGrade||gIdx(eqGrade)<0)eqGrade=myA?myA.grade:"rookie";
   const sl=eqDef||l;
   keepFocus(()=>{
     root.replaceChildren();
@@ -3860,7 +3915,7 @@ async function bulSave(f){
   }catch(e){
     console.error(e);
     const code=String(e&&(e.code||e.message)||e);
-    toast(/permission/i.test(code)&&isGnd(f)&&!(cfg.fcollab||[]).includes(f)&&!canFormation()?"Firebase a refusé : la gestion partagée de la DOA n'est pas encore enregistrée. Un administrateur doit publier les dernières règles Firebase puis ouvrir le site (ou Administration › Questions et formations › GND › « Inscrits : tout gérer »). Ton texte et tes photos sont gardés."
+    toast(/permission/i.test(code)&&isGnd(f)&&!(cfg.fcollab||[]).includes(f)&&!canFormation()?"Firebase a refusé : la gestion partagée de la DOA n'est pas encore enregistrée. Un administrateur doit publier les dernières règles Firebase puis ouvrir le site (ou Administration › Formations › GND › « Inscrits : tout gérer »). Ton texte et tes photos sont gardés."
       :/permission/i.test(code)?"Firebase a refusé l'enregistrement : les règles Firebase ne sont pas à jour, ou la gestion partagée n'est pas encore activée (un administrateur doit ouvrir le site une fois). Ton texte et tes photos sont gardés : réessaie ensuite."
       :/quota|resource-exhausted/i.test(code)?"Quota Firebase épuisé pour aujourd'hui : réessaie demain matin. Ton texte et tes photos sont gardés.":"Enregistrement impossible ("+code+"). Ton texte et tes photos sont gardés : réessaie.");
   }
@@ -3982,7 +4037,6 @@ function reactChips(m,myId){
 }
 document.addEventListener("click",()=>{if(ctReactOpen||ctEmojiOpen){ctReactOpen=null;ctEmojiOpen=false;if(view==="contact")renderContact()}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&(ctReactOpen||ctEmojiOpen)){ctReactOpen=null;ctEmojiOpen=false;if(view==="contact")renderContact()}});
-const SUP_MIN=gIdx("sergent");
 function syncMsgListener(){
   const want=me&&me.agentId?me.agentId:null;
   if(want===msgAgent)return;
@@ -4036,7 +4090,7 @@ function renderContact(){
     // conversations existantes (les plus récentes d'abord)
     const lastBy={};[...msgsIn.map(m=>[m.from,m]),...msgsOut.map(m=>[m.to,m])].forEach(([id,m])=>{if(!lastBy[id]||(m.createdAt||0)>(lastBy[id].createdAt||0))lastBy[id]=m});
     const convs=Object.keys(lastBy).map(id=>agents.find(a=>a.id===id)).filter(Boolean).sort((x,y)=>(lastBy[y.id].createdAt||0)-(lastBy[x.id].createdAt||0));
-    const sups=agents.filter(a=>a.id!==mine.id&&gIdx(a.grade)>=SUP_MIN).sort((x,y)=>gIdx(y.grade)-gIdx(x.grade)||byLastName(x,y));
+    const sups=agents.filter(a=>a.id!==mine.id&&gIdx(a.grade)>=supMin()).sort((x,y)=>gIdx(y.grade)-gIdx(x.grade)||byLastName(x,y));
     // tri par grade (du plus haut au Rookie), puis par nom de famille
     const byGrade=(x,y)=>gIdx(y.grade)-gIdx(x.grade)||byLastName(x,y);
     const myAgents=agents.filter(a=>a.supervisor===mine.id&&a.id!==mine.id).sort(byGrade);
@@ -4055,7 +4109,7 @@ function renderContact(){
       ...sec("Conversations",convs.filter(a=>!mySup||a.id!==mySup.id)),
       ...sec("Superviseurs (Sergent et plus)",sups.filter(a=>!lastBy[a.id]&&(!mySup||a.id!==mySup.id))),
       ...sec("Mes agents",myAgents.filter(a=>!lastBy[a.id])),
-      ...sec("Tous les agents",agents.filter(a=>a.id!==mine.id&&!lastBy[a.id]&&(!mySup||a.id!==mySup.id)&&gIdx(a.grade)<SUP_MIN&&a.supervisor!==mine.id).sort(byGrade)),
+      ...sec("Tous les agents",agents.filter(a=>a.id!==mine.id&&!lastBy[a.id]&&(!mySup||a.id!==mySup.id)&&gIdx(a.grade)<supMin()&&a.supervisor!==mine.id).sort(byGrade)),
       agents.length<2?el("p",{class:"sup-line"},"Aucun autre agent pour l'instant."):null));
     // conversation ouverte
     const a=agents.find(x=>x.id===ctSel);
@@ -4815,7 +4869,7 @@ function renderContracts(){
 // Lecture : de haut en bas. Consultation par défaut ; « Modifier l'organigramme » active le glisser-déposer et le placement par clic.
 let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null,orgLayout="tree",orgZoom=1,orgAutoFit=true;const orgFold=new Set();
 const ORG_COL=["#9aa6bf","#6fd394","#5bc0a8","#5b9cf0","#7b8cff","#a77bff","#d27bff","#f0bb4a","#ff9f4a","#ff7a6b","#e0b44a"];
-const orgCol=g=>ORG_COL[gIdx(g)]||"#9aa6bf";
+const orgCol=g=>{const i=gIdx(g);return i<0?"#9aa6bf":ORG_COL[Math.round(i*(ORG_COL.length-1)/Math.max(1,GRADES.length-1))]};
 function orgModel(){
   const byId=new Map(agents.map(a=>[a.id,a]));
   const supOfA=a=>a.supervisor&&a.supervisor!==a.id&&byId.has(a.supervisor)?a.supervisor:null;
@@ -5163,6 +5217,10 @@ async function runImport(){
   ["formations","exam-ppa","exam-rookie","formation-req","equipment","fchat","bulletins","fcollab"].forEach(k=>ops.push(["config/"+k,{items:Array.isArray(C[k])?C[k]:[]}]));
   const ds=C.defconState||{};
   ops.push(["config/defcon",{items:Array.isArray(C.defcon)?C.defcon:[],current:[1,2,3,4,5].includes(ds.current)?ds.current:null,until:typeof ds.until==="number"?ds.until:null}]);
+  // réglages ajoutés plus tard : remis seulement si la sauvegarde les contient
+  ["exam-ppal","exam-base-ppa","exam-base-ppal","exam-base-rookie","labels","roles"].forEach(k=>{if(Array.isArray(C[k]))ops.push(["config/"+k,{items:C[k]}])});
+  if(C.gradesDoc&&Array.isArray(C.gradesDoc.items)&&C.gradesDoc.items.length){const x=C.gradesDoc.set||{};
+    ops.push(["config/grades",gradesPayload(C.gradesDoc.items,{lspd:{...G_SEUILS,...x.lspd},bcso:{...G_SEUILS,...x.bcso}})])}
   Object.entries(j.criteria).forEach(([k,v])=>ops.push(["criteria/"+k,v]));
   j.agents.forEach(x=>ops.push(["agents/"+x.id,strip(x)]));
   [["entries",j.entries],["blames",j.blames],["ppa",j.ppa],["requests",j.requests||[]]].forEach(([c,l])=>l.forEach(x=>ops.push([c+"/"+x.id,strip(x)])));
@@ -5215,7 +5273,7 @@ async function downloadBackup(){
   const stamp=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"_"+pad(now.getHours())+"h"+pad(now.getMinutes());
   const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOString():v));
   const data={site:`${T.c1} — ${T.titre}`,version:1,exportedAt:now.toISOString(),exportedBy:me.name||me.id,
-    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState},contracts,feedback,ops,bulletinItems:Object.fromEntries(Object.entries(bulItems).filter(([k,v])=>v.length)),
+    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState,gradesDoc},contracts,feedback,ops,bulletinItems:Object.fromEntries(Object.entries(bulItems).filter(([k,v])=>v.length)),
     accounts:accounts.map(a=>({id:a.id,name:a.name,agentId:a.agentId||null,perms:a.perms||{},disabled:!!a.disabled,coowner:!!a.coowner,owner:!!a.owner,mustChange:!!a.mustChange,createdAt:a.createdAt||null})),
     audit:isOwner?audits:undefined};
   const blob=new Blob([JSON.stringify(clean(data),null,2)],{type:"application/json"});
@@ -5315,12 +5373,11 @@ async function setBcsoOn(v){
 
 /* ---------- État-major : demandes officielles et signalements ---------- */
 // visibles seulement par leur auteur et par l'état-major (Lieutenant et au-dessus, administration, propriétaires)
-const EM_MIN=7;
 const EM_KINDS={demande:"Demande officielle",signalement:"Signalement d'un agent",autre:"Autre sujet"};
 const EM_STATUS={open:"Nouvelle",progress:"En traitement",closed:"Clôturée"};
 let emItems=[],emUnsub=null,emMode=null,emDraft={kind:"demande",subject:"",text:"",about:""},emOpen=null,emReply={},emFilter="open",emDelArm=null;
 const emSeen=(()=>{try{return JSON.parse(localStorage.getItem("app-em-seen")||"{}")||{}}catch(e){return{}}})();
-function emStaff(){return !!me&&(isOwner||perm("admin")||myGradeIdx()>=EM_MIN)}
+function emStaff(){return !!me&&(isOwner||perm("admin")||myGradeIdx()>=emMin())}
 function syncEmListener(){
   const want=!me?null:emStaff()?"all":"me:"+me.id;
   if(want===emMode)return;
@@ -5339,7 +5396,7 @@ function emTodo(t){
 }
 function emBadge(){return me?emItems.filter(emTodo).length:0}
 function emStaffAgents(){
-  const ids=new Set(agents.filter(a=>gIdx(a.grade)>=EM_MIN).map(a=>a.id));
+  const ids=new Set(agents.filter(a=>gIdx(a.grade)>=emMin()).map(a=>a.id));
   accounts.filter(a=>!a.disabled&&(a.owner||a.coowner||(a.perms&&a.perms.admin))&&a.agentId).forEach(a=>ids.add(a.agentId));
   if(me&&me.agentId)ids.delete(me.agentId);
   return [...ids];
@@ -5399,7 +5456,7 @@ function renderEm(){
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Communication officielle"),el("h2",{},"Contacter l'état-major"),
-      el("p",{class:"lede"},"Discute directement avec l'état-major pour signaler un problème avec un autre agent ou faire une demande officielle. Seuls toi et l'état-major (Lieutenant et au-dessus, administration) voient la conversation ; l'agent signalé n'est jamais prévenu.")),
+      el("p",{class:"lede"},"Discute directement avec l'état-major pour signaler un problème avec un autre agent ou faire une demande officielle. Seuls toi et l'état-major ("+gradeLabel(emMinId())+" et au-dessus, administration) voient la conversation ; l'agent signalé n'est jamais prévenu.")),
       el("div",{class:"stats"},el("div",{class:"stat warn"},el("b",{},String(nOpen)),el("span",{},"Nouvelles")),el("div",{class:"stat"},el("b",{},String(nProg)),el("span",{},"En cours")),el("div",{class:"stat good"},el("b",{},String(nDone)),el("span",{},"Clôturées")))));
     // liste des conversations
     const rows=list.map(t=>{const l=emLast(t),txt=(t.replies||[]).length?l.text:t.text,todo=emTodo(t);
@@ -5464,7 +5521,7 @@ function renderEm(){
 
 /* ---------- PPA non réglementaires : marque visible du propriétaire, des copropriétaires et du commandant seulement ---------- */
 let ppaMarks={},flagUnsub=null,flagOn=false;
-const canSeeFlags=()=>!!me&&(isOwner||myGradeIdx()===10);
+const canSeeFlags=()=>!!me&&(isOwner||(GRADES.length>1&&myGradeIdx()===GRADES.length-1));
 function syncFlagListener(){
   const want=canSeeFlags();if(want===flagOn)return;
   flagStop();flagOn=want;
@@ -5474,7 +5531,7 @@ function flagStop(){if(flagUnsub){try{flagUnsub()}catch(e){}flagUnsub=null}flagO
 function ppaFlagBox(a){
   const f=canSeeFlags()&&ppaMarks[a.id];if(!f)return null;
   return el("div",{class:"notice bad ppa-flag"},el("b",{},"⚠ PPA non passé de façon réglementaire"),
-    el("span",{}," Formation PPA retirée le "+fmtDateTime(f.at)+(f.by?" par "+f.by:"")+(f.prev?" (elle était « "+(f.prev==="valide"?"validée":"en cours")+" »)":"")+". À faire repasser avant de la réattribuer. Visible seulement par le propriétaire, les copropriétaires et le commandant."),
+    el("span",{}," Formation PPA retirée le "+fmtDateTime(f.at)+(f.by?" par "+f.by:"")+(f.prev?" (elle était « "+(f.prev==="valide"?"validée":"en cours")+" »)":"")+". À faire repasser avant de la réattribuer. Visible seulement par le propriétaire, les copropriétaires et le grade le plus haut ("+topGrade().label+")."),
     el("button",{type:"button",class:"x",onclick:()=>clearPpaFlag(a)},"Retirer la marque"));
 }
 async function clearPpaFlag(a){
@@ -5482,7 +5539,7 @@ async function clearPpaFlag(a){
   try{await db.doc("ppaflags/"+a.id).delete();toast("Marque retirée pour "+a.name);audit("Marque PPA retirée",a.name)}catch(e){fail(e)}
 }
 
-/* ---------- Administration > Outils et contrôles ---------- */
+/* ---------- Administration > Contrôles ---------- */
 /* agents gardés par l'outil « Armes lourdes : remise à zéro » : liste facultative « armesLourdesGardes » dans config.json */
 const AL_KEEP=(Array.isArray(CFG.armesLourdesGardes)?CFG.armesLourdesGardes:[]).map(s=>String(s).toLowerCase());
 let toolArm=null,toolBusy=null;
@@ -5532,15 +5589,15 @@ function renderTools(){
   keepFocus(()=>{
     box.replaceChildren();
     if(isOwner&&!BCSO)box.append(el("section",{class:"panel tool"},el("h3",{},`${T.c2}`),
-      el("p",{class:"sup-line"},`Version du site pour le ${T.c2n} : mêmes outils, ses propres agents, formations, salons, dispatch et messages. Les comptes, les civils, les PPA, le DEFCON et les suggestions sont communs. Chaque compte ne voit que son site : choisis le site d'un compte dans « Comptes et accès », ou crée-le depuis l'administration du ${T.c2}. À la connexion, on choisit ${T.c1} ou ${T.c2} ; le ${T.c2} y est grisé tant qu'il est désactivé. Désactivé, seuls les propriétaires y entrent (bouton « ${T.c2} » en haut de l'écran).`),
+      el("p",{class:"sup-line"},`Version du site pour le ${T.c2n} : mêmes outils, ses propres agents, formations, salons, dispatch et messages. Les comptes, les civils, les PPA, le DEFCON et les suggestions sont communs. Chaque compte ne voit que son site : choisis le site d'un compte dans « Comptes », ou crée-le depuis l'administration du ${T.c2}. À la connexion, on choisit ${T.c1} ou ${T.c2} ; le ${T.c2} y est grisé tant qu'il est désactivé. Désactivé, seuls les propriétaires y entrent (bouton « ${T.c2} » en haut de l'écran).`),
       el("div",{class:"acc-row"},el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(bcsoOn),"aria-label":`${T.c2} activé pour les administrateurs`,onclick:()=>setBcsoOn(!bcsoOn)},el("span",{class:"knob"}),el("span",{},bcsoOn?"Activé":"Désactivé")),
         el("span",{class:"grow"}),el("button",{type:"button",onclick:()=>setCorps("bcso")},`Ouvrir le ${T.c2}`))));
     if(BCSO)box.append(el("div",{class:"notice"},`Tu es sur le ${T.c2}. Les contrôles ci-dessous portent sur les fiches du ${T.c2}.`+(isOwner?` L'interrupteur du ${T.c2} se trouve dans cet onglet côté ${T.c1}.`:"")));
     // PPA sans fiche civile corps 1
     const pp=el("section",{class:"panel tool"},el("h3",{},`PPA sans fiche dans l'onglet Civils (${T.c1})`),
-      el("p",{class:"sup-line"},`Agents qui ont la formation PPA alors qu'aucun PPA réussi n'est enregistré à leur nom côté ${T.c1}. Le bouton leur retire la formation et les marque « PPA non passé de façon réglementaire », une marque que seuls le propriétaire, les copropriétaires et le commandant voient sur leur fiche.`));
+      el("p",{class:"sup-line"},`Agents qui ont la formation PPA alors qu'aucun PPA réussi n'est enregistré à leur nom côté ${T.c1}. Le bouton leur retire la formation et les marque « PPA non passé de façon réglementaire », une marque que seuls le propriétaire, les copropriétaires et le grade le plus haut (${topGrade().label}) voient sur leur fiche.`));
     if(!pid)pp.append(el("p",{class:"state"},"Aucune formation PPA trouvée."));
-    else if(!canSeeFlags())pp.append(el("p",{class:"state"},"Réservé au propriétaire, aux copropriétaires et au commandant."));
+    else if(!canSeeFlags())pp.append(el("p",{class:"state"},"Réservé au propriétaire, aux copropriétaires et au grade le plus haut ("+topGrade().label+")."));
     else{pp.append(ppaBad.length?names(ppaBad.map(a=>a.name+" · "+(((a.formations||{})[pid]||{}).status==="valide"?"validée":"en cours"))):el("p",{class:"state"},"Aucun : chaque agent qui a la formation PPA a bien sa fiche."),
         el("div",{class:"acc-row"},btn("ppa","Retirer le PPA de "+plural(ppaBad.length,"agent"),toolPpaFix,!ppaBad.length)));
       const fl=Object.entries(ppaMarks);
@@ -5567,6 +5624,11 @@ function renderTools(){
 
 /* ---------- Administration > Mises à jour ---------- */
 const CHANGELOG=[
+  {v:"1.6",date:"2026-12-26",items:[
+    "Grades libres : ajoute, retire et réordonne les grades. Un nom laissé vide dans un service retire ce grade de ce service",
+    "État-major et superviseurs : choix du grade à partir duquel ces droits s'appliquent, pour chaque service",
+    "Panel d'administration refait : sections regroupées par thème, comptes repliés, boutons d'enregistrement toujours visibles",
+    "La sauvegarde contient et remet aussi les grades, les noms affichés, les rôles et les questions d'origine modifiées"]},
   {v:"1.5",date:"2026-12-10",items:[
     "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
     "Formations : les formateurs (et le Lead / Co-Lead) écrivent le cours de leur formation ; case pour masquer les cours PPA aux agents",
@@ -5627,7 +5689,50 @@ function agentOptions(sel,current){
   sel.replaceChildren(el("option",{value:""},"— Aucune fiche —"),...agentOpts(sorted,null));
   sel.value=current&&agents.some(a=>a.id===current)?current:"";
 }
-let admTab="comptes",admF="marie";
+let admF="marie",admEx="ppa",naOpen=false;
+/* Panel : sections regroupées par thème. box = bloc affiché dans la page, show = visible ou non pour ce compte */
+const ADM=[
+  {g:"Équipe",l:[
+    {id:"comptes",label:"Comptes",desc:"Crée les identifiants et choisis ce que chacun peut faire."},
+    {id:"roles",label:"Rôles",desc:"Des groupes de permissions à appliquer en un clic à un compte. Les permissions réservées au propriétaire ne passent jamais par un rôle."}]},
+  {g:"Organisation",l:[
+    {id:"grades",label:"Grades",desc:"L'échelle des grades de chaque service, du plus haut au plus bas."},
+    {id:"noms",label:"Noms affichés",desc:"Les mots utilisés sur le site : permissions, statuts, unités, équipement. Les droits ne changent pas."},
+    {id:"site",label:"Identité du site",desc:"Le titre, les noms et les logos des services. Pour un logo, prends une image carrée."}]},
+  {g:"Contenu",l:[
+    {id:"formations",label:"Formations",desc:"Les formations, leurs modules, leurs salons et qui peut les demander."},
+    {id:"examens",label:"Examens",desc:"Les questions des tests. La note et le seuil de réussite s'ajustent tout seuls."},
+    {id:"defcon",label:"DEFCON",desc:"Le titre, l'explication et les consignes de chaque niveau."}]},
+  {g:"Système",l:[
+    {id:"save",label:"Sauvegarde",desc:"Télécharge tout le contenu du site, ou remets une sauvegarde."},
+    {id:"journal",label:"Journal de sécurité",desc:"Les actions sensibles, avec leur auteur et leur date. Seuls les propriétaires le voient.",show:()=>isOwner},
+    {id:"outils",label:"Contrôles",desc:"Repère et corrige les fiches incomplètes."},
+    {id:"maj",label:"Mises à jour",desc:"Ce qui a changé sur le site, version par version."}]},
+];
+const admAll=()=>ADM.flatMap(x=>x.l).filter(x=>!x.show||x.show());
+let admTab="comptes";try{admTab=sessionStorage.getItem("app-adm")||"comptes"}catch(e){}
+function setAdm(id){
+  if(admTab===id)return;
+  admTab=id;try{sessionStorage.setItem("app-adm",id)}catch(e){}
+  renderAdmin();animateView($("#adm-"+id));
+  const top=$("#v-admin").getBoundingClientRect().top;if(top<0)scrollTo({top:Math.max(0,scrollY+top-70),behavior:"instant"});
+}
+function renderAdmNav(){
+  const all=admAll();if(!all.some(x=>x.id===admTab))admTab="comptes";
+  const nav=$("#adm-nav"),sel=$("#adm-sel"),sig=all.map(x=>x.id).join();
+  if(nav.dataset.sig!==sig){
+    nav.dataset.sig=sig;
+    const vis=x=>!x.show||x.show();
+    nav.replaceChildren(...ADM.map(g=>el("div",{class:"adm-g"},el("h3",{},g.g),
+      g.l.filter(vis).map(x=>el("button",{type:"button",class:"adm-link","data-t":x.id,onclick:()=>setAdm(x.id)},x.label)))));
+    sel.replaceChildren(...ADM.map(g=>el("optgroup",{label:g.g},g.l.filter(vis).map(x=>el("option",{value:x.id},x.label)))));
+  }
+  nav.querySelectorAll(".adm-link").forEach(b=>b.setAttribute("aria-current",b.dataset.t===admTab?"page":"false"));
+  sel.value=admTab;
+  const cur=all.find(x=>x.id===admTab);
+  $("#adm-title").textContent=cur.label;$("#adm-desc").textContent=cur.desc;
+  ADM.flatMap(x=>x.l).forEach(x=>{$("#adm-"+x.id).hidden=x.id!==admTab});
+}
 loadSite();
 $("#save-btn").addEventListener("click",downloadBackup);
 $("#corps-btn").addEventListener("click",()=>setCorps(BCSO?"lspd":"bcso"));
@@ -5643,7 +5748,9 @@ $("#corps-btn").addEventListener("click",()=>setCorps(BCSO?"lspd":"bcso"));
 })();
 $("#imp-btn").addEventListener("click",()=>{if(isOwner&&!impBusy)$("#imp-file").click()});
 $("#imp-file").addEventListener("change",ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(f)readBackupFile(f)});
-document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.addEventListener("click",()=>{admTab=c.dataset.t;renderAdmin();animateView($("#adm-"+admTab))}));
+$("#adm-sel").addEventListener("change",ev=>setAdm(ev.target.value));
+document.querySelectorAll("#adm-ex-tabs .chip").forEach(c=>c.addEventListener("click",()=>{admEx=c.dataset.t;renderAdmin()}));
+$("#acc-new").addEventListener("click",()=>{naOpen=!naOpen;renderAdmin();if(naOpen)$("#na-id").focus()});
 /* ---------- Administration › Repartir de zéro : supprimer toutes les formations ---------- */
 let fWipeArmed=false,fWiping=false;
 // lit une fois le contenu d'une collection (on attend la réponse du serveur, pas seulement le cache de l'appareil)
@@ -5697,7 +5804,7 @@ function renderFAdmin(){
     box.append(el("div",{class:"filters",role:"group","aria-label":"Formation à modifier",style:"margin:0 0 12px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===admF),onclick:()=>{admF=x.id;renderFAdmin()}},x.label+" · "+plural(critOf(fKey(x.id)).length,"module")))));
     const mn=el("select",{id:"f-min","aria-label":"Grade minimum pour demander la formation "+fd.label,onchange:ev=>setFMin(fd.id,ev.target.value)},
-      GRADES.map(g=>el("option",{value:g.id},g.id==="rookie"?"Tous les grades (dès Rookie)":"À partir de "+g.label)),el("option",{value:FREQ_CLOSED},"Personne (demandes fermées)"));
+      GRADES.map(g=>el("option",{value:g.id},g.id==="rookie"?"Tous les grades (dès "+g.label+")":"À partir de "+g.label)),el("option",{value:FREQ_CLOSED},"Personne (demandes fermées)"));
     mn.value=fClosed(fd.id)?FREQ_CLOSED:fMin(fd.id);
     box.append(el("div",{class:"panel f-min"},el("h3",{},"Qui peut demander la formation "+fd.label+" ?"),
       el("div",{class:"acc-row"},mn,el("span",{class:"sup-line"},"Les agents de ce grade et au-dessus voient un bouton « Demander » sur leur fiche.")),
@@ -5731,15 +5838,14 @@ function renderFAdmin(){
 // Réglages enregistrés dans Firestore config/labels : {items:[{g:{lspd:{…},bcso:{…}},p:{id:{l,d}},s:{…},fs:{…},fr:{…},u:{…},ec:{…},w:[…]}]}
 let LAB0=null;
 const labClean=(s,n)=>typeof s==="string"&&s.trim()?s.trim().slice(0,n||80):"";
-const labSnap=()=>({grades:GRADES.map(g=>g.label),perms:PERMS.map(p=>({l:p.label,d:p.desc})),status:STATUS.map(s=>s.label),fstatus:FSTATUS.map(s=>s.label),
+const labSnap=()=>({perms:PERMS.map(p=>({l:p.label,d:p.desc})),status:STATUS.map(s=>s.label),fstatus:FSTATUS.map(s=>s.label),
   froles:{...F_ROLES},patrol:PATROL.map(u=>u.label),spec:SPEC.map(u=>u.label),eqcats:EQ_CATS.map(c=>c[1]),weapons:[...CIV_WEAPONS]});
 const labObj=()=>{const o=cfg.labels&&cfg.labels[0];return o&&typeof o==="object"?o:{}};
 const rolesList=()=>(cfg.roles||[]).filter(r=>r&&r.id&&r.name&&Array.isArray(r.perms));
 function applyLabels(){
   if(!LAB0)LAB0=labSnap();
-  const o=labObj(),g=(o.g&&o.g[BCSO?"bcso":"lspd"])||{},p=o.p||{},s=o.s||{},fs=o.fs||{},fr=o.fr||{},u=o.u||{},ec=o.ec||{};
-  GRADES.forEach((x,i)=>{x.label=labClean(g[x.id],40)||LAB0.grades[i]});
-  GRADES.forEach((x,i)=>{x.next=GRADES[i+1]?GRADES[i+1].label:null});
+  applyGrades();
+  const o=labObj(),p=o.p||{},s=o.s||{},fs=o.fs||{},fr=o.fr||{},u=o.u||{},ec=o.ec||{};
   PERMS.forEach((x,i)=>{const q=p[x.id]||{};x.label=labClean(q.l,40)||LAB0.perms[i].l;x.desc=labClean(q.d,300)||LAB0.perms[i].d});
   STATUS.forEach((x,i)=>{x.label=labClean(s[x.id],40)||LAB0.status[i]});
   FSTATUS.forEach((x,i)=>{x.label=labClean(fs[x.id],40)||LAB0.fstatus[i]});
@@ -5773,32 +5879,158 @@ function fillRoleSelects(){
   const rs=rolesList(),box=$("#na-role-box"),sel=$("#na-role");
   if(box&&sel){box.hidden=!rs.length;sel.replaceChildren(el("option",{value:""},"— Aucun : je coche moi-même —"),...rs.map(r=>el("option",{value:r.id},r.name)))}
 }
-// ----- éditeur : onglet Administration › Noms et rôles -----
+// ----- éditeur : Administration › Grades -----
+// gdUI : copie de travail (lignes du plus bas au plus haut + seuils) ; dirty = modifications pas encore enregistrées
+const gdUI={rows:null,set:null,dirty:false,busy:false};
+const gdName=k=>k==="lspd"?T.c1:T.c2;
+const gdSnap=()=>JSON.stringify([gradeRows(),gSeuils()]);
+function gdTouch(){gdUI.dirty=true;gdSync()}
+function gdRedraw(){const b=$("#grades-admin");if(b){b.dataset.sig="";renderGrades()}}
+// numéros, compteurs et bouton d'enregistrement, sans redessiner les champs (on garde le curseur)
+function gdSync(){
+  const box=$("#grades-admin");if(!box||!gdUI.rows)return;
+  const n={a:0,b:0};
+  gdUI.rows.forEach(x=>["a","b"].forEach(k=>{
+    const cell=box.querySelector('[data-gd="'+x.id+"-"+k+'"]'),on=!!gTxt(x[k]);if(on)n[k]++;
+    if(cell){cell.classList.toggle("off",!on);cell.querySelector(".gd-n").textContent=on?String(n[k]):"–"}}));
+  ["a","b"].forEach(k=>{const c=box.querySelector("#gd-c-"+k);if(c)c.textContent=plural(n[k],"grade")});
+  const st=box.querySelector("#gd-state"),go=box.querySelector("#gd-go"),un=box.querySelector("#gd-undo");
+  if(st)st.textContent=gdUI.dirty?"Modifications non enregistrées":"Tout est enregistré";
+  box.querySelector(".adm-bar").classList.toggle("dirty",gdUI.dirty);
+  go.disabled=!gdUI.dirty||gdUI.busy;un.disabled=!gdUI.dirty||gdUI.busy;
+}
+function gdFillSeuils(){
+  for(const [site,side] of [["lspd","a"],["bcso","b"]])for(const k of ["em","sup"]){
+    const s=$("#gd-"+k+"-"+side);if(!s)continue;
+    const act=gdUI.rows.filter(x=>gTxt(x[side])&&x.id!=="rookie"),norm=gdUI.rows.map(x=>({id:x.id,a:gTxt(x.a),b:gTxt(x.b)}));
+    s.replaceChildren(...act.map(x=>el("option",{value:x.id},x[side])));
+    s.value=gResIn(norm,side,gdUI.set[site][k]);
+  }
+}
+function gdInsert(at){
+  if(gdUI.rows.filter(x=>!x.gone).length>=G_MAX){toast(G_MAX+" grades au maximum.");return}
+  let id;do{id="g"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36)}while(gdUI.rows.some(x=>x.id===id));
+  gdUI.rows.splice(at,0,{id,a:"",b:"",fresh:true});gdUI.dirty=true;gdRedraw();
+  const i=$("#gd-"+id+"-"+G_SIDE);if(i){i.focus();i.scrollIntoView({block:"center"})}
+}
+function gdMove(x,dir){
+  const vis=gdUI.rows.filter(y=>!y.gone),o=vis[vis.indexOf(x)+dir];if(!o||o.id==="rookie"||x.id==="rookie")return;
+  const i=gdUI.rows.indexOf(x),j=gdUI.rows.indexOf(o);gdUI.rows.splice(i,1);gdUI.rows.splice(j,0,x);gdUI.dirty=true;gdRedraw();
+  const b=document.querySelector('[data-mv="'+x.id+(dir>0?"-up":"-dn")+'"]');if(b&&!b.disabled)b.focus();
+}
+const gdUsers=id=>agents.filter(a=>a.grade===id).length;
+function gdRemove(x){
+  const n=gdUsers(x.id);
+  if(n){toast(plural(n,"agent")+" "+(n>1?"ont":"a")+" encore ce grade : change-le d'abord depuis "+(n>1?"leur":"sa")+" fiche.");return}
+  // une ligne déjà enregistrée reste connue (masquée) : les réglages qui la citent gardent ainsi leur niveau
+  if(x.fresh)gdUI.rows.splice(gdUI.rows.indexOf(x),1);else{x.a="";x.b="";x.gone=true}
+  gdUI.dirty=true;gdRedraw();
+}
+function renderGrades(){
+  const box=$("#grades-admin");if(!box)return;
+  const snap=gdSnap(),sig=gdUI.dirty?"edit":snap+agents.map(a=>a.grade).sort().join();
+  if(box.dataset.sig===sig)return;
+  if(!gdUI.dirty){gdUI.rows=gradeRows().map(x=>({...x,gone:!x.a&&!x.b}));gdUI.set=gSeuils()}
+  box.dataset.sig=sig;
+  const vis=gdUI.rows.filter(x=>!x.gone);
+  const cell=(x,k)=>{
+    const i=el("input",{type:"text",id:"gd-"+x.id+"-"+k,maxlength:"40",placeholder:"Non utilisé",autocomplete:"off","aria-label":"Nom du grade, "+(k==="a"?T.c1:T.c2)});i.value=x[k];
+    i.addEventListener("input",()=>{x[k]=i.value;gdTouch()});i.addEventListener("change",gdFillSeuils);
+    return el("div",{class:"gd-cell","data-gd":x.id+"-"+k},el("span",{class:"gd-n","aria-hidden":"true"}),i);
+  };
+  const act=(txt,label,fn,dis,mv)=>el("button",{type:"button",class:"gd-b",title:label,"aria-label":label,disabled:!!dis,"data-mv":mv||null,onclick:fn},txt);
+  const line=(x,n)=>{const base=x.id==="rookie",u=gdUsers(x.id);
+    return el("div",{class:"gd-row"},cell(x,"a"),cell(x,"b"),
+      el("span",{class:"gd-u"+(u?"":" zero")},u?plural(u,"agent"):"—"),
+      el("div",{class:"gd-act"},base?el("span",{class:"gd-lock"},"Grade d'entrée"):[
+        act("↑","Monter ce grade",()=>gdMove(x,1),n===vis.length-1,x.id+"-up"),act("↓","Descendre ce grade",()=>gdMove(x,-1),n===1,x.id+"-dn"),
+        act("✕","Retirer ce grade",()=>gdRemove(x))],
+        act("+","Ajouter un grade juste au-dessus",()=>gdInsert(gdUI.rows.indexOf(x)+1))))};
+  const seuil=(k,label,note)=>el("div",{class:"gd-seuil"},el("div",{},el("b",{},label),el("small",{},note)),
+    ...["a","b"].map(side=>{const site=side==="a"?"lspd":"bcso",s=el("select",{id:"gd-"+k+"-"+side,"aria-label":label+", "+gdName(site)});
+      s.addEventListener("change",()=>{gdUI.set[site][k]=s.value;gdTouch()});return el("label",{class:"gd-sl"},el("span",{},gdName(site)),s)}));
+  box.replaceChildren(
+    el("section",{class:"panel gd"},
+      el("div",{class:"gd-tools"},el("p",{class:"bulk-txt"},"Le grade le plus haut est en haut. Laisse un nom vide si le grade n'existe pas dans ce service : il n'y sera pas pris en compte."),
+        el("button",{type:"button",class:"primary",onclick:()=>gdInsert(gdUI.rows.length)},"+ Ajouter un grade")),
+      el("div",{class:"gd-row gd-head"},el("div",{},el("b",{},T.c1),el("small",{id:"gd-c-a"})),el("div",{},el("b",{},T.c2),el("small",{id:"gd-c-b"})),el("span",{},CORPS),el("span",{})),
+      el("div",{class:"gd-list"},vis.map(line).reverse())),
+    el("section",{class:"panel gd-seuils"},el("h3",{},"Droits liés au grade"),
+      seuil("em","État-major","À partir de ce grade, l'agent lit et traite les demandes à l'état-major."),
+      seuil("sup","Superviseurs","À partir de ce grade, l'agent apparaît parmi les superviseurs dans Contact."),
+      el("p",{class:"sup-line"},"Le grade le plus haut voit aussi les PPA non réglementaires. Une montée en grade est validée par quelqu'un de plus gradé que le nouveau grade.")),
+    el("div",{class:"adm-bar"},el("span",{id:"gd-state"}),el("span",{class:"grow"}),
+      el("button",{type:"button",onclick:gdDefaults},"Grades d'origine"),
+      el("button",{type:"button",id:"gd-undo",onclick:()=>{gdUI.dirty=false;gdRedraw()}},"Annuler"),
+      el("button",{type:"button",class:"primary",id:"gd-go",onclick:saveGrades},"Enregistrer")));
+  gdFillSeuils();gdSync();
+}
+function gdDefaults(){
+  // les 11 grades d'origine reviennent ; les grades ajoutés sont retirés (la vérification des agents se fait à l'enregistrement)
+  const extra=gdUI.rows.filter(x=>!x.fresh&&!G_BASE.some(y=>y.id===x.id)).map(x=>({...x,a:"",b:"",gone:true}));
+  const rows=G_BASE.map(x=>({...x}));
+  // chaque grade retiré garde sa place par rapport au grade d'origine situé en dessous
+  extra.forEach(x=>{let i=gdUI.rows.findIndex(y=>y.id===x.id);while(--i>=0&&!rows.some(y=>y.id===gdUI.rows[i].id));
+    rows.splice(i>=0?rows.findIndex(y=>y.id===gdUI.rows[i].id)+1:1,0,x)});
+  gdUI.rows=rows;gdUI.set={lspd:{...G_SEUILS},bcso:{...G_SEUILS}};gdUI.dirty=true;gdRedraw();
+  toast("Grades d'origine remis dans le formulaire : clique sur Enregistrer pour confirmer.");
+}
+async function saveGrades(){
+  if(!perm("admin")||!me||gdUI.busy)return;
+  // une ligne ajoutée puis laissée vide des deux côtés n'est pas un grade
+  const rows=normGrades(gdUI.rows.filter(x=>!(x.fresh&&!gTxt(x.a)&&!gTxt(x.b))));
+  if(rows.length>=60&&gdUI.rows.length>60){toast("Trop de grades enregistrés depuis le début : 60 au maximum, grades retirés compris.");return}
+  const before=gradeRows();
+  for(const [side,site] of [["a","lspd"],["b","bcso"]]){
+    const names=rows.map(x=>x[side]).filter(Boolean),dup=names.find((x,i)=>names.findIndex(y=>normName(y)===normName(x))!==i);
+    if(dup){toast("« "+dup+" » est écrit deux fois pour "+gdName(site)+".");return}
+    if(names.length<2){toast("Il faut au moins 2 grades pour "+gdName(site)+".");return}
+  }
+  gdUI.busy=true;gdSync();
+  try{
+    // un grade ne disparaît d'un service que si plus aucun agent ne le porte
+    for(const [side,site] of [["a","lspd"],["b","bcso"]]){
+      const now=new Set(gActive(rows,side)),gone=gActive(before,side).filter(id=>!now.has(id));if(!gone.length)continue;
+      let list=agents;
+      if(side!==G_SIDE){
+        try{list=(await readOnce({onSnapshot:(cb,ko)=>onSnapshot(collection(fs,site==="bcso"?"bcso_agents":"agents"),{includeMetadataChanges:true},cb,ko)})).map(d=>d.data())}
+        catch(e){console.error(e);toast("Impossible de vérifier les agents de "+gdName(site)+" : seul un propriétaire peut retirer un grade de l'autre service.");return}
+      }
+      const bad=gone.map(id=>({n:list.filter(a=>a.grade===id).length,name:before.find(x=>x.id===id)[side]})).filter(x=>x.n);
+      if(bad.length){toast("Pas enregistré. "+gdName(site)+" a encore "+bad.map(x=>plural(x.n,"agent")+" au grade « "+x.name+" »").join(", ")+" : change d'abord leur grade.");return}
+    }
+    await db.doc("config/grades").set(gradesPayload(rows,gdUI.set));
+    gdUI.dirty=false;toast("Grades enregistrés");
+    audit("Grades modifiés",(T.c1+" : "+gActive(rows,"a").length+", "+T.c2+" : "+gActive(rows,"b").length).slice(0,190));
+  }catch(e){
+    if(/permission/i.test(String(e&&e.code||"")))toast("Firebase a refusé : publie d'abord les nouvelles règles (firebase/firestore.rules), puis réessaie.");else fail(e);
+  }finally{gdUI.busy=false;gdRedraw()}
+}
+// ----- éditeur : Administration › Noms affichés -----
 const lbUI={};let lbLoaded=false; // lbLoaded : le formulaire garde ce qui est en cours de saisie quand on ajoute ou retire une ligne
 function lbLoad(){
   const o=JSON.parse(JSON.stringify(labObj()));
-  lbUI.g={lspd:{...(o.g&&o.g.lspd)},bcso:{...(o.g&&o.g.bcso)}};lbUI.p={};
+  lbUI.p={};
   for(const k of Object.keys(o.p||{}))lbUI.p[k]={...o.p[k]};
   for(const k of ["s","fs","fr","u","ec"])lbUI[k]={...o[k]};
   lbUI.w=Array.isArray(o.w)&&o.w.length?[...o.w]:[...LAB0.weapons];
 }
 const lbIn=(obj,key,ph,max)=>{const i=el("input",{type:"text",maxlength:String(max||40),placeholder:ph,"aria-label":ph});i.value=obj[key]||"";i.addEventListener("input",()=>{obj[key]=i.value});return i};
 const lbRow=(label,...fields)=>el("div",{class:"lb-row n"+fields.length},el("span",{class:"lb-lbl"},label),...fields);
-const lbPanel=(title,note,...rows)=>el("section",{class:"panel"},el("h3",{},title),note?el("p",{class:"sup-line",style:"margin:-4px 0 10px"},note):null,...rows);
+const lbOpen=new Set();
+const lbPanel=(title,note,...rows)=>{
+  const d=el("details",{class:"panel adm-fold",open:lbOpen.has(title)},el("summary",{},el("b",{},title),note?el("small",{},note):null),el("div",{class:"adm-fold-body"},...rows));
+  d.addEventListener("toggle",()=>{d.open?lbOpen.add(title):lbOpen.delete(title)});return d};
 function lbRedraw(){const b=$("#noms-admin");if(b){b.dataset.sig="";renderNomsAdmin()}}
 function renderNomsAdmin(){
   const box=$("#noms-admin");if(!box||box.dataset.sig)return;box.dataset.sig="1";
   if(!LAB0)LAB0=labSnap();
   if(!lbLoaded){lbLoad();lbLoaded=true}
   box.replaceChildren();
-  const heads=(...h)=>el("div",{class:"lb-row lb-head n2"},el("span",{class:"lb-lbl"}),...h.map(x=>el("b",{},x)));
   box.append(
-    el("p",{class:"bulk-txt"},"Change ici les noms affichés. Un champ vide reprend le nom d'origine (affiché en grisé dans le champ). Les droits, les données et les règles de sécurité ne changent pas : seuls les noms changent."),
-    lbPanel("Grades","Les grades gardent leur ordre hiérarchique. Chaque service a ses propres noms.",heads("Service 1 ("+T.c1+")","Service 2 ("+T.c2+")"),
-      ...GRADES.map((g,i)=>lbRow("Grade "+(i+1),lbIn(lbUI.g.lspd,g.id,G_DEF.lspd[i]),lbIn(lbUI.g.bcso,g.id,G_DEF.bcso[i])))),
     lbPanel("Permissions","Nom court et explication affichés dans l'administration et sur les comptes.",
       ...PERMS.map((p,i)=>{lbUI.p[p.id]=lbUI.p[p.id]||{};return lbRow(LAB0.perms[i].l,lbIn(lbUI.p[p.id],"l",LAB0.perms[i].l,40),lbIn(lbUI.p[p.id],"d",LAB0.perms[i].d,300))})),
-    lbPanel("Statuts",null,
+    lbPanel("Statuts","Suivi des agents et des formations.",
       ...STATUS.map((s,i)=>lbRow("Statut d'un agent",lbIn(lbUI.s,s.id,LAB0.status[i]))),
       ...FSTATUS.map((s,i)=>lbRow("Statut en formation",lbIn(lbUI.fs,s.id,LAB0.fstatus[i]))),
       ...Object.keys(LAB0.froles).map(k=>lbRow("Rôle dans une formation",lbIn(lbUI.fr,k,LAB0.froles[k])))),
@@ -5812,21 +6044,20 @@ function renderNomsAdmin(){
         el("button",{type:"button",class:"ve-x","aria-label":"Retirer cette arme",disabled:lbUI.w.length<2,onclick:()=>{lbUI.w.splice(i,1);lbRedraw()}},"✕"))}),
       el("div",{class:"acc-row"},el("button",{type:"button",class:"small",disabled:lbUI.w.length>=40,onclick:()=>{lbUI.w.push("");lbRedraw()}},"+ Ajouter une arme"),
         el("button",{type:"button",class:"small",onclick:()=>{lbUI.w=[...LAB0.weapons];lbRedraw()}},"Liste d'origine"))),
-    el("div",{class:"acc-row"},
-      el("button",{type:"button",class:"primary",onclick:saveLabels},"Enregistrer les noms"),
-      el("button",{type:"button",class:"x",onclick:resetLabels},"Tout remettre à l'origine"),
-      el("span",{class:"sup-line"},"Les changements s'affichent tout de suite, sans recharger la page.")));
+    el("div",{class:"adm-bar"},el("span",{},"Un champ vide reprend le nom d'origine."),el("span",{class:"grow"}),
+      el("button",{type:"button",onclick:resetLabels},"Noms d'origine"),
+      el("button",{type:"button",class:"primary",onclick:saveLabels},"Enregistrer")));
 }
 function resetLabels(){
-  lbUI.g={lspd:{},bcso:{}};lbUI.p={};for(const k of ["s","fs","fr","u","ec"])lbUI[k]={};lbUI.w=[...LAB0.weapons];
+  lbUI.p={};for(const k of ["s","fs","fr","u","ec"])lbUI[k]={};lbUI.w=[...LAB0.weapons];
   lbLoaded=true;lbRedraw();
   toast("Noms d'origine remis dans le formulaire : clique sur Enregistrer pour confirmer.");
 }
 async function saveLabels(){
   if(!perm("admin")||!me)return;
   const clean=(o,n)=>{const r={};for(const[k,v]of Object.entries(o||{})){const x=labClean(v,n);if(x)r[k]=x}return r};
-  const o={},g1=clean(lbUI.g.lspd,40),g2=clean(lbUI.g.bcso,40);
-  if(Object.keys(g1).length||Object.keys(g2).length)o.g={...(Object.keys(g1).length?{lspd:g1}:{}),...(Object.keys(g2).length?{bcso:g2}:{})};
+  const o={};
+  if(labObj().g)o.g=labObj().g; // anciens noms de grades : gardés tant que l'onglet « Grades » n'a pas été enregistré
   const p={};for(const[k,v]of Object.entries(lbUI.p)){const l=labClean(v.l,40),d=labClean(v.d,300);if(l||d)p[k]={...(l?{l}:{}),...(d?{d}:{})}}
   if(Object.keys(p).length)o.p=p;
   for(const k of ["s","fs","fr","ec"]){const c=clean(lbUI[k],40);if(Object.keys(c).length)o[k]=c}
@@ -5856,12 +6087,11 @@ function renderRolesAdmin(){
         return el("label",{class:"toggle",for:cb.id,title:p.desc},cb,p.label)})));
   });
   box.append(
-    el("p",{class:"bulk-txt"},"Un rôle regroupe plusieurs permissions : en créant ou en modifiant un compte, un clic sur le rôle coche tout d'un coup. Les permissions réservées au propriétaire ne sont jamais données par un rôle à quelqu'un d'autre qu'un propriétaire."),
-    ...cards,
+    ...(cards.length?cards:[el("div",{class:"panel state"},"Aucun rôle pour l'instant. Ajoute les rôles proposés, ou crée le tien.")]),
     el("div",{class:"acc-row"},
       el("button",{type:"button",class:"small",disabled:rlUI.list.length>=20,onclick:()=>{rlUI.list.push({id:"r"+Date.now().toString(36),name:"",perms:[]});rlRedraw()}},"+ Ajouter un rôle"),
-      el("button",{type:"button",class:"small",onclick:()=>{for(const m of ROLE_MODELS)if(rlUI.list.length<20&&!rlUI.list.some(r=>r.name===m.name))rlUI.list.push({id:"r"+Date.now().toString(36)+rlUI.list.length,name:m.name,perms:[...m.perms]});rlRedraw()}},"Ajouter les rôles proposés"),
-      el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:saveRoles},"Enregistrer les rôles")));
+      el("button",{type:"button",class:"small",onclick:()=>{for(const m of ROLE_MODELS)if(rlUI.list.length<20&&!rlUI.list.some(r=>r.name===m.name))rlUI.list.push({id:"r"+Date.now().toString(36)+rlUI.list.length,name:m.name,perms:[...m.perms]});rlRedraw()}},"Ajouter les rôles proposés")),
+    el("div",{class:"adm-bar"},el("span",{},"Changer un rôle ne modifie pas les comptes qui l'ont déjà reçu."),el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:saveRoles},"Enregistrer")));
 }
 async function saveRoles(){
   if(!perm("admin")||!me)return;
@@ -5931,16 +6161,14 @@ function renderSiteAdmin(){
       el("button",{type:"button",class:"x",onclick:()=>{siteUI[k]="";show()}},"Logo d'origine"),file));
   };
   box.append(
-    el("p",{class:"bulk-txt"},"Ces réglages s'appliquent à tout le site : titre, noms et logos. Un champ laissé vide reprend la valeur d'origine. Pour un logo, choisis une image carrée (PNG de préférence) : elle est réduite automatiquement."),
-    el("div",{class:"panel"},el("h3",{},"Général"),
+    el("div",{class:"panel adm-2col"},el("h3",{},"Général"),
       txt("titre","Titre du site",T0.titre,80),txt("academie","Nom de l'académie",T0.acad,80)),
     el("div",{class:"site-grid"},
       el("div",{class:"panel"},el("h3",{},"Service 1"),txt("c1","Nom court",T0.c1,20),txt("c1n","Nom complet",T0.c1n,80),logo("c1logo",T0.c1logo)),
       el("div",{class:"panel"},el("h3",{},"Service 2"),txt("c2","Nom court",T0.c2,20),txt("c2n","Nom complet",T0.c2n,80),logo("c2logo",T0.c2logo))),
-    el("div",{class:"acc-row"},
-      el("button",{type:"button",class:"primary",onclick:saveSite},"Enregistrer"),
-      el("button",{type:"button",class:"x",onclick:resetSite},"Tout remettre à l'origine"),
-      el("span",{class:"sup-line"},"La page se recharge après l'enregistrement.")));
+    el("div",{class:"adm-bar"},el("span",{},"Un champ vide reprend la valeur d'origine. La page se recharge après l'enregistrement."),el("span",{class:"grow"}),
+      el("button",{type:"button",onclick:resetSite},"Valeurs d'origine"),
+      el("button",{type:"button",class:"primary",onclick:saveSite},"Enregistrer")));
 }
 function resetSite(){
   for(const k of Object.keys(SITE_MAP))siteUI[k]="";
@@ -5962,18 +6190,25 @@ async function saveSite(){
 }
 function renderAdmin(){
   if(!perm("admin"))return;
-  document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admTab)));
-  $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";$("#adm-save").hidden=admTab!=="save";
-  $("#adm-outils").hidden=admTab!=="outils";$("#adm-maj").hidden=admTab!=="maj";$("#adm-site").hidden=admTab!=="site";$("#adm-noms").hidden=admTab!=="noms";
+  renderAdmNav();
   if(admTab==="site"){renderSiteAdmin();return}
-  if(admTab==="noms"){renderNomsAdmin();renderRolesAdmin();return}
+  if(admTab==="grades"){renderGrades();return}
+  if(admTab==="noms"){renderNomsAdmin();return}
+  if(admTab==="roles"){renderRolesAdmin();return}
   if(admTab==="outils"){renderTools();return}
   if(admTab==="maj"){renderChangelog();return}
+  if(admTab==="journal"){renderAudit();return}
   if(admTab==="save"){$("#save-info").textContent=plural(agents.length,"agent")+" · "+plural(entries.length,"remarque")+" · "+plural(ppas.length,"PPA")+" · "+plural(accounts.length,"compte");renderImport();return}
-  if(admTab==="contenu"){renderFAdmin();renderQAdmin("ppa");renderQAdmin("rookie");renderDefAdmin();return}
+  if(admTab==="formations"){renderFAdmin();return}
+  if(admTab==="defcon"){renderDefAdmin();return}
+  if(admTab==="examens"){
+    document.querySelectorAll("#adm-ex-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admEx)));
+    ["ppa","ppal","rookie"].forEach(k=>{$("#"+k+"-qadmin").hidden=k!==admEx});renderQAdmin(admEx);return}
+  $("#new-acc").hidden=!naOpen;$("#acc-new").textContent=naOpen?"Fermer":"+ Nouveau compte";$("#acc-new").setAttribute("aria-expanded",String(naOpen));
+  $("#acc-count").textContent=plural(accounts.length,"compte");
   PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
   $("#import-box").hidden=!(me.owner&&!agents.length);
-  renderBulk();renderAudit();
+  renderBulk();
   const naSel=$("#na-agent");const cur=naSel.value;agentOptions(naSel,cur);
   if(naSel.options[0])naSel.options[0].textContent="— Créer une nouvelle fiche —";
   keepFocus(()=>{
@@ -6002,16 +6237,20 @@ function accCard(a){
   const self=me&&a.id===me.id;
   const mainAcc=a.uid===OWNER_UID,ownerAcc=isOwnerAcc(a);
   const ag=agents.find(x=>x.id===a.agentId);
-  const c=el("article",{class:"acc"+(a.disabled&&!ownerAcc?" off":"")});
-  c.append(el("div",{class:"acc-top"},
+  const card=el("article",{class:"acc"+(a.disabled&&!ownerAcc?" off":"")+(u.open?" open":"")});
+  const c=el("div",{class:"acc-body",id:"acc-b-"+a.id,hidden:!u.open});
+  const accs=ownerAcc?"Tous les accès":PERMS.filter(p=>a.perms&&a.perms[p.id]).map(p=>p.label).join(", ")||"Aucun accès particulier";
+  const flip=()=>{u.open=!u.open;renderAdmin()};
+  card.append(el("div",{class:"acc-top",onclick:ev=>{if(!ev.target.closest("button"))flip()}},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name||a.id)),
-    el("div",{class:"agent-id"},el("h3",{},a.name||a.id),el("span",{class:"idtag"},"@"+a.id+(ag?" · "+ag.name:""))),
+    el("div",{class:"agent-id"},el("h3",{},a.name||a.id),el("span",{class:"idtag"},"@"+a.id+(ag&&ag.name!==a.name?" · "+ag.name:""))),
     el("div",{class:"pills"},
       ownerAcc?el("span",{class:"flag gold"},mainAcc?"Propriétaire":"Copropriétaire"):a.perms&&a.perms.admin?el("span",{class:"flag gold"},"Admin"):null,
       self?el("span",{class:"flag"},"Toi"):null,
       a.mustChange?el("span",{class:"flag"},"Mot de passe provisoire"):null,
       a.disabled?el("span",{class:"flag bad"},a.disabledReason==="inactif"?"Désactivé (inactif)":"Désactivé"):null),
-    el("small",{class:"sup-line acc-seen"},accSeenText(a))));
+    el("button",{type:"button",class:"small acc-tg",id:"acc-tg-"+a.id,"aria-expanded":String(!!u.open),"aria-controls":"acc-b-"+a.id,"aria-label":(u.open?"Fermer ":"Gérer ")+(a.name||a.id),onclick:flip},u.open?"Fermer":"Gérer"),
+    el("small",{class:"sup-line acc-seen"},accs,el("br"),accSeenText(a))),c);
   const selfLock=self&&!isOwner;
   const privAcc=!!(a.perms&&(a.perms.admin||a.perms.pwview||a.perms.blame));
   const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),disabled:selfLock,title:selfLock?"Seul un propriétaire peut modifier ton propre compte":false,onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
@@ -6075,7 +6314,7 @@ function accCard(a){
   if(manageable)c.append(el("div",{class:"acc-row"},
     el("button",{type:"button",onclick:()=>saveAcc(a.id,a.disabled?{disabled:false,disabledReason:deleteField(),reactivatedAt:Date.now()}:{disabled:true},a.disabled?"Compte réactivé":"Compte désactivé")},a.disabled?"Réactiver":"Désactiver"),
     el("button",{type:"button",class:"x"+(u.confirmDel?" confirm":""),onclick:()=>delAcc(a)},u.confirmDel?"Confirmer la suppression":"Supprimer")));
-  return c;
+  return card;
 }
 /* ---------- comptes inactifs : désactivés après 7 jours, supprimés après 14 jours ----------
    Chaque agent connecté note sa dernière activité (lastSeen). Le contrôle est fait par le navigateur
@@ -6458,8 +6697,8 @@ function startListeners(){
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{if(!s.metadata.fromCache)loaded.cfg=true;
     cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};
-    flash=null;bcsoOn=false;
-    s.docs.forEach(d=>{const x=d.data()||{};if(d.id==="bcso")bcsoOn=x.on===true;if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="flash"&&x.active===true&&typeof x.text==="string"&&x.text.trim())flash=x;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
+    flash=null;bcsoOn=false;gradesDoc=null;
+    s.docs.forEach(d=>{const x=d.data()||{};if(d.id==="bcso")bcsoOn=x.on===true;if(d.id==="grades")gradesDoc=x;if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="flash"&&x.active===true&&typeof x.text==="string"&&x.text.trim())flash=x;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     applyCfgB();
     applyLabels();
     FORMATIONS=buildFormations();

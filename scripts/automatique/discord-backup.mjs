@@ -38,6 +38,7 @@ const config = { formations: [], "exam-ppa": [], "exam-rookie": [], defcon: [], 
 configSnap.docs.forEach(d => {
   const x = d.data() || {};
   if (Array.isArray(x.items)) config[d.id] = x.items;
+  if (d.id === "grades") config.gradesDoc = x;
   if (d.id === "defcon") config.defconState = { current: [1, 2, 3, 4, 5].includes(x.current) ? x.current : null, until: typeof x.until === "number" ? x.until : null };
 });
 

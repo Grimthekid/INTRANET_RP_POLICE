@@ -85,6 +85,12 @@ scripts/maintenance/     outils ponctuels lancés à la main
 .github/workflows/       une tâche GitHub Actions par script
 ```
 
+## Grades
+Administration › Grades : ajoute, renomme, déplace ou retire des grades. Chaque ligne a un nom par service ; un nom vide veut dire que le grade n'existe pas dans ce service.
+- Un grade encore porté par un agent ne peut pas être retiré.
+- Le grade d'entrée (tout en bas) est obligatoire : l'entretien et le dispatch s'en servent.
+- Les rangs sont enregistrés dans Firestore (`config/grades`) et lus par les règles de sécurité : publie `firebase/firestore.rules` avant d'enregistrer des grades.
+
 ## Mettre à jour
 1. Les fichiers sont servis par GitHub Pages dès qu'ils sont sur `main`.
 2. Après un changement de `css/site.css` ou `js/app.js`, change le numéro `?v=` dans `index.html` pour que les navigateurs rechargent la nouvelle version.
